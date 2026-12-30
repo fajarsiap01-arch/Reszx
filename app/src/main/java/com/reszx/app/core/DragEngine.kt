@@ -116,18 +116,21 @@ object DragEngine {
             return
         }
         val n = strokes.coerceIn(1, 8)
-        val builder = GestureDescription.Builder()
-        var prevX = x1; var prevY = y1
-        for (i in 1..n) {
-            val t = i.toFloat() / n
-            val eased = if (smooth > 0.5f) 1f - (1f - t) * (1f - t) * (1f - t) else t
-            val cx = x1 + (x2 - x1) * eased
-            val cy = y1 + (y2 - y1) * eased
-            val path = Path().apply { moveTo(prevX, prevY); lineTo(cx, cy) }
-            builder.addStroke(GestureDescription.StrokeDescription(path, 0, STROKE_DUR))
-            prevX = cx; prevY = cy
+        // A gesture cannot contain overlapping strokes for the same pointer.
+        // Use one continuous path instead of simultaneous independent strokes.
+        val path = Path().apply {
+            moveTo(x1.coerceAtLeast(0f), y1.coerceAtLeast(0f))
+            for (i in 1..n) {
+                val t = i.toFloat() / n
+                val eased = if (smooth > 0.5f) 1f - (1f - t) * (1f - t) * (1f - t) else t
+                lineTo((x1 + (x2 - x1) * eased).coerceAtLeast(0f),
+                    (y1 + (y2 - y1) * eased).coerceAtLeast(0f))
+            }
         }
-        runCatching { svc.dispatchGesture(builder.build(), null, null) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, (STROKE_DUR * n).coerceAtLeast(1L)))
+            .build()
+        svc.dispatchGesture(gesture, null, null)
     }
 
     fun reset() {
