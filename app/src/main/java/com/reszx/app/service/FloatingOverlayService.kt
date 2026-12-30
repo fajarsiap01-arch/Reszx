@@ -135,20 +135,19 @@ class FloatingOverlayService : Service() {
                         startY = params.y.toFloat()
                         touchDownX = e.rawX
                         touchDownY = e.rawY
-                        DragEngine.onTouchStart(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_MOVE -> {
                         params.x = (startX + (e.rawX - touchDownX)).toInt()
                         params.y = (startY + (e.rawY - touchDownY)).toInt()
                         wm.updateViewLayout(view, params)
-                        DragEngine.onTouchMove(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         Prefs.setBubbleX(this@FloatingOverlayService, params.x)
                         Prefs.setBubbleY(this@FloatingOverlayService, params.y)
-                        DragEngine.onTouchEnd()
                     }
                 }
+                // feed SEMUA event ke DragEngine (multi-touch aware)
+                DragEngine.onTouchEvent(e)
                 return true
             }
         })
