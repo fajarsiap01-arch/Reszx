@@ -1,6 +1,9 @@
 package com.reszx.app.service
 
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -14,10 +17,14 @@ import android.view.View
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.reszx.app.R
-import com.reszx.app.core.*
+import com.reszx.app.core.DragEngine
+import com.reszx.app.core.Foreground
+import com.reszx.app.core.MultiplierOverride
+import com.reszx.app.core.Prefs
 import com.reszx.app.shizuku.ShizukuBridge
 
 class FloatingOverlayService : Service() {
+
     private lateinit var wm: WindowManager
     private var bubble: View? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -25,55 +32,66 @@ class FloatingOverlayService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
+            // 1. resolve mode & state
             val pkg = Foreground.currentPackage(this@FloatingOverlayService)
             DragEngine.mode = Prefs.resolveMode(this@FloatingOverlayService, pkg)
             DragEngine.jitter = Prefs.isJitter(this@FloatingOverlayService)
             DragEngine.screenHeight = resources.displayMetrics.heightPixels
             MultiplierOverride.value = Prefs.getMultOverride(this@FloatingOverlayService)
 
+            // 2. auto-enable saat game di foreground (butuh Shizuku ON)
             if (Prefs.isAutoEnable(this@FloatingOverlayService)) {
                 val games = Prefs.getGames(this@FloatingOverlayService)
                 val inGame = pkg != null && games.contains(pkg)
-                if (inGame && !lastAutoEnabled) {
-                    DragEngine.enabled = true; lastAutoEnabled = true
+                val canInject = ShizukuBridge.hasPermission()
+                if (inGame && !lastAutoEnabled && canInject) {
+                    DragEngine.enabled = true
+                    lastAutoEnabled = true
                 } else if (!inGame && lastAutoEnabled) {
                     DragEngine.enabled = Prefs.isEnabled(this@FloatingOverlayService)
                     lastAutoEnabled = false
                 }
             }
-            DragEngine.shizukuFallback = { x1, y1, x2, y2, dur ->
-                if (Prefs.isShizukuFallback(this@FloatingOverlayService)) {
-                    ShizukuBridge.inputSwipe(x1, y1, x2, y2, dur)
-                }
+
+            // 3. kalau Shizuku mati → engine dipaksa off
+            if (!ShizukuBridge.hasPermission() && DragEngine.enabled) {
+                DragEngine.enabled = false
             }
+
+            // 4. bubble show/hide
             val fullscreen = Prefs.isFullscreen(this@FloatingOverlayService)
             val wantBubble = Prefs.isBubbleVisible(this@FloatingOverlayService) && !fullscreen
             if (wantBubble && bubble == null) attachBubble()
             if (!wantBubble && bubble != null) detachBubble()
+
             handler.postDelayed(this, 1500)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         startForeground(1, buildNotif())
-        DragEngine.enabled = Prefs.isEnabled(this)
+
+        DragEngine.enabled = Prefs.isEnabled(this) && ShizukuBridge.hasPermission()
         DragEngine.jitter = Prefs.isJitter(this)
         DragEngine.screenHeight = resources.displayMetrics.heightPixels
         MultiplierOverride.value = Prefs.getMultOverride(this)
+
         if (Prefs.isBubbleVisible(this) && !Prefs.isFullscreen(this)) attachBubble()
         handler.post(tick)
     }
 
     private fun buildNotif(): Notification {
-        val ch = NotificationChannel("reszx", getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW)
+        val ch = NotificationChannel(
+            "reszx",
+            getString(R.string.notif_channel),
+            NotificationManager.IMPORTANCE_LOW
+        )
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
         return NotificationCompat.Builder(this, "reszx")
             .setContentTitle("Reszx aktif")
-            .setContentText("Drag assist berjalan")
+            .setContentText("Drag via Shizuku — sensi FF 0")
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setOngoing(true)
             .build()
@@ -91,22 +109,32 @@ class FloatingOverlayService : Service() {
         }
         val params = WindowManager.LayoutParams(
             size, size,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else
+                WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = Prefs.getBubbleX(this@FloatingOverlayService)
             y = Prefs.getBubbleY(this@FloatingOverlayService)
         }
+
         v.setOnTouchListener(object : View.OnTouchListener {
-            var startX = 0f; var startY = 0f; var touchDownX = 0f; var touchDownY = 0f
+            var startX = 0f
+            var startY = 0f
+            var touchDownX = 0f
+            var touchDownY = 0f
+
             override fun onTouch(view: View, e: MotionEvent): Boolean {
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        startX = params.x.toFloat(); startY = params.y.toFloat()
-                        touchDownX = e.rawX; touchDownY = e.rawY
+                        startX = params.x.toFloat()
+                        startY = params.y.toFloat()
+                        touchDownX = e.rawX
+                        touchDownY = e.rawY
                         DragEngine.onTouchStart(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_MOVE -> {
@@ -124,15 +152,21 @@ class FloatingOverlayService : Service() {
                 return true
             }
         })
-        wm.addView(v, params); bubble = v
+
+        wm.addView(v, params)
+        bubble = v
     }
 
     fun detachBubble() {
-        bubble?.let { runCatching { wm.removeView(it) } }; bubble = null
+        bubble?.let { runCatching { wm.removeView(it) } }
+        bubble = null
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(tick); detachBubble(); super.onDestroy()
+        handler.removeCallbacks(tick)
+        detachBubble()
+        super.onDestroy()
     }
+
     override fun onBind(intent: Intent?): IBinder? = null
 }
