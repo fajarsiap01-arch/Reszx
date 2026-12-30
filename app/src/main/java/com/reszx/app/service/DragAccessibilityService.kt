@@ -10,6 +10,11 @@ import com.reszx.app.core.Prefs
 class DragAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
+        if (Build.VERSION.SDK_INT >= 34) {
+            val info = serviceInfo
+            info.setMotionEventSources(android.view.InputDevice.SOURCE_TOUCHSCREEN)
+            serviceInfo = info
+        }
         DragEngine.service = this
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
