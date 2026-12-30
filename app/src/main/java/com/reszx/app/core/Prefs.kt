@@ -84,4 +84,10 @@ object Prefs {
 
     fun isMonitorOn(ctx: Context) = sp(ctx).getBoolean(K_MONITOR_ON, false)
     fun setMonitorOn(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(K_MONITOR_ON, v).apply()
+    fun getCrosshairStyle(ctx: Context) = sp(ctx).getInt("cross_style", 0)
+    fun setCrosshairStyle(ctx: Context, v: Int) = sp(ctx).edit().putInt("cross_style", v.coerceIn(0, 4)).apply()
+    fun getCrosshairSize(ctx: Context) = sp(ctx).getInt("cross_size", 50)
+    fun setCrosshairSize(ctx: Context, v: Int) = sp(ctx).edit().putInt("cross_size", v.coerceIn(10, 100)).apply()
+    fun getCrosshairOpacity(ctx: Context) = sp(ctx).getInt("cross_opacity", 100)
+    fun setCrosshairOpacity(ctx: Context, v: Int) = sp(ctx).edit().putInt("cross_opacity", v.coerceIn(0, 100)).apply()
 }
