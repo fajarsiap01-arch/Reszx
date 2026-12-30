@@ -45,6 +45,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(Bg).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Header
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.FlashOn, null, tint = Purple, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(8.dp))
@@ -71,6 +72,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             }
         }
 
+        // Status cards
         StatusCard("Shizuku", shizukuOk, "Aktif" to "Belum aktif") {
             ShizukuBridge.requestPermission { ok -> shizukuOk = ok }
         }
@@ -83,6 +85,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
+        // Preset picker
         Text("Preset Kekuatan Drag", fontWeight = FontWeight.Bold, color = PurpleDark)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SensitivityMode.values().forEach { m ->
@@ -102,7 +105,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         }
         Text(mode.desc, fontSize = 12.sp, color = PurpleDark)
 
-        // detail angka preset aktif
+        // Detail preset aktif
         Card(
             colors = CardDefaults.cardColors(containerColor = White),
             shape = RoundedCornerShape(12.dp),
@@ -116,6 +119,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             }
         }
 
+        // Toggles
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Jitter gesture", Modifier.weight(1f), color = PurpleDark)
             Switch(checked = jitter, onCheckedChange = {
@@ -129,6 +133,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             })
         }
 
+        // Main toggle
         Button(
             onClick = {
                 enabled = !enabled
@@ -153,6 +158,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
                 fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
 
+        // Tombol Kelola Game
         OutlinedButton(
             onClick = onOpenGames,
             shape = RoundedCornerShape(16.dp),
