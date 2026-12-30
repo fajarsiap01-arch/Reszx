@@ -36,7 +36,7 @@ class CrosshairService : Service() {
 
     private fun attachCrosshair() {
         if (view != null) return
-        val size = (80 * resources.displayMetrics.density).toInt()
+        val size = (100 * resources.displayMetrics.density).toInt()
         val density = resources.displayMetrics.density
         val cv = object : View(this) {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -81,7 +81,8 @@ class CrosshairService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.CENTER }
 
-        wm.addView(cv, params); view = cv
+        if (!android.provider.Settings.canDrawOverlays(this)) { stopSelf(); return }
+        try { wm.addView(cv, params); view = cv } catch (_: Exception) { stopSelf() }
     }
 
     override fun onDestroy() {
