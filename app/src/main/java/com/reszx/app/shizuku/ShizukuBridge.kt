@@ -36,6 +36,18 @@ object ShizukuBridge {
         method.invoke(null, args, null, null)
     }
 
+    // Shizuku 13.1.5 marks newProcess private in its Kotlin API.
+    // Keep the existing remote shell behavior via the library method.
+    private fun newRemoteProcess(
+        args: Array<String>, env: Array<String>?, dir: String?
+    ): Any? {
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+        )
+        method.isAccessible = true
+        return method.invoke(null, args, env, dir)
+    }
+
     fun launchApp(pkg: String) {
         if (!hasPermission()) return
         runCatching {
