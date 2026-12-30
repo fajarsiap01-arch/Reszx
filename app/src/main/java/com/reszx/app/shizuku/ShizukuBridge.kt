@@ -31,7 +31,9 @@ object ShizukuBridge {
     fun shell(cmd: String): Pair<Boolean, String> {
         if (!hasPermission()) return false to "Shizuku belum aktif"
         return runCatching {
-            val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
+            val p = Shizuku::class.java.getDeclaredMethod(
+                "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+            ).apply { isAccessible = true }.invoke(null, arrayOf("sh", "-c", cmd), null, null) as rikka.shizuku.ShizukuRemoteProcess
             val out = p.inputStream.bufferedReader().readText().trim()
             val err = p.errorStream.bufferedReader().readText().trim()
             p.waitFor()
