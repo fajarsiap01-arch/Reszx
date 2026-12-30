@@ -1,6 +1,7 @@
 package com.reszx.app.ui
 
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,15 +31,20 @@ import com.reszx.app.shizuku.ShizukuBridge
 @Composable
 fun HomeScreen(onOpenGames: () -> Unit) {
     val ctx = LocalContext.current
+
+    // Status
     var shizukuOk by remember { mutableStateOf(ShizukuBridge.hasPermission()) }
     var accessibilityOk by remember { mutableStateOf(false) }
     var usageOk by remember { mutableStateOf(Foreground.hasUsageAccess(ctx)) }
+
+    // State fitur
     var enabled by remember { mutableStateOf(Prefs.isEnabled(ctx)) }
     var mode by remember { mutableStateOf(Prefs.getMode(ctx)) }
     var jitter by remember { mutableStateOf(Prefs.isJitter(ctx)) }
     var bubble by remember { mutableStateOf(Prefs.isBubbleVisible(ctx)) }
     var autoEnable by remember { mutableStateOf(Prefs.isAutoEnable(ctx)) }
     var shizukuFallback by remember { mutableStateOf(Prefs.isShizukuFallback(ctx)) }
+    var fullscreen by remember { mutableStateOf(Prefs.isFullscreen(ctx)) }
     var multOverride by remember { mutableStateOf(Prefs.getMultOverride(ctx)) }
     var bubbleSize by remember { mutableStateOf(Prefs.getBubbleSize(ctx)) }
     var bubbleColor by remember { mutableStateOf(Prefs.getBubbleColor(ctx)) }
@@ -50,6 +56,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         ) ?: ""
         accessibilityOk = acc.contains(ctx.packageName + "/")
         usageOk = Foreground.hasUsageAccess(ctx)
+        shizukuOk = ShizukuBridge.hasPermission()
     }
 
     val scroll = rememberScrollState()
@@ -61,7 +68,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header
+        // ===== HEADER =====
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.FlashOn, null, tint = Purple, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(8.dp))
@@ -69,7 +76,7 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         }
         Text("Drag assist headshot — sensi FF 0", color = Color.Gray, fontSize = 13.sp)
 
-        // Info box
+        // ===== INFO BOX =====
         Card(
             colors = CardDefaults.cardColors(containerColor = Purple.copy(alpha = 0.08f)),
             shape = RoundedCornerShape(12.dp),
@@ -85,24 +92,34 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             }
         }
 
-        // Status
+        // ===== STATUS CARDS =====
         StatusCard("Shizuku", shizukuOk, "Aktif" to "Belum aktif") {
             ShizukuBridge.requestPermission { ok -> shizukuOk = ok }
         }
         StatusCard("Accessibility", accessibilityOk, "Aktif" to "Belum aktif") {
-            ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ctx.startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
         StatusCard("Usage Access", usageOk, "Aktif" to "Belum aktif") {
-            ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ctx.startActivity(
+                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
 
-        // Preset
+        // ===== PRESET PICKER =====
         Text("Preset Kekuatan Drag", fontWeight = FontWeight.Bold, color = PurpleDark)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SensitivityMode.values().forEach { m ->
                 val selected = m == mode
                 ElevatedButton(
-                    onClick = { mode = m; Prefs.setMode(ctx, m); DragEngine.mode = m },
+                    onClick = {
+                        mode = m
+                        Prefs.setMode(ctx, m)
+                        DragEngine.mode = m
+                    },
                     colors = ButtonDefaults.elevatedButtonColors(
                         containerColor = if (selected) Purple else White,
                         contentColor = if (selected) White else PurpleDark
@@ -116,7 +133,21 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         }
         Text(mode.desc, fontSize = 12.sp, color = PurpleDark)
 
-        // Slider multiplier override (fitur #2)
+        // ===== DETAIL PRESET =====
+        Card(
+            colors = CardDefaults.cardColors(containerColor = White),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                MiniStat("Multiplier", "${mode.dragMultiplier}×")
+                MiniStat("Headshot", "+${(mode.headshotBias * 100).toInt()}%")
+                MiniStat("Halus", "${(mode.smooth * 100).toInt()}%")
+                MiniStat("Sub", "${mode.subStrokes}")
+            }
+        }
+
+        // ===== SLIDER MULTIPLIER =====
         Card(
             colors = CardDefaults.cardColors(containerColor = White),
             shape = RoundedCornerShape(12.dp),
@@ -124,8 +155,17 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         ) {
             Column(Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Multiplier Override", fontWeight = FontWeight.Bold, color = PurpleDark, modifier = Modifier.weight(1f))
-                    Text("${"%.2f".format(multOverride)}×", color = Purple, fontWeight = FontWeight.Black)
+                    Text(
+                        "Multiplier Override",
+                        fontWeight = FontWeight.Bold,
+                        color = PurpleDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "${"%.2f".format(multOverride)}×",
+                        color = Purple,
+                        fontWeight = FontWeight.Black
+                    )
                 }
                 Slider(
                     value = multOverride,
@@ -141,12 +181,15 @@ fun HomeScreen(onOpenGames: () -> Unit) {
                         activeTrackColor = Purple
                     )
                 )
-                Text("Efektif: ${"%.2f".format(MultiplierOverride.effective(mode))}×",
-                    fontSize = 11.sp, color = Color.Gray)
+                Text(
+                    "Efektif: ${"%.2f".format(MultiplierOverride.effective(mode))}×",
+                    fontSize = 11.sp,
+                    color = Color.Gray
+                )
             }
         }
 
-        // Bubble settings (fitur #5, #6)
+        // ===== BUBBLE SETTINGS =====
         Card(
             colors = CardDefaults.cardColors(containerColor = White),
             shape = RoundedCornerShape(12.dp),
@@ -156,9 +199,13 @@ fun HomeScreen(onOpenGames: () -> Unit) {
                 Text("Bubble", fontWeight = FontWeight.Bold, color = PurpleDark)
                 Spacer(Modifier.height(8.dp))
 
-                // Size
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ukuran ${bubbleSize}dp", modifier = Modifier.weight(1f), fontSize = 12.sp, color = PurpleDark)
+                    Text(
+                        "Ukuran ${bubbleSize}dp",
+                        modifier = Modifier.weight(1f),
+                        fontSize = 12.sp,
+                        color = PurpleDark
+                    )
                     Slider(
                         value = bubbleSize.toFloat(),
                         onValueChange = {
@@ -168,11 +215,14 @@ fun HomeScreen(onOpenGames: () -> Unit) {
                         valueRange = 48f..120f,
                         steps = 7,
                         modifier = Modifier.width(160.dp),
-                        colors = SliderDefaults.colors(thumbColor = Purple, activeTrackColor = Purple)
+                        colors = SliderDefaults.colors(
+                            thumbColor = Purple,
+                            activeTrackColor = Purple
+                        )
                     )
                 }
 
-                // Color picker
+                Spacer(Modifier.height(6.dp))
                 Text("Warna", fontSize = 12.sp, color = PurpleDark)
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,9 +232,8 @@ fun HomeScreen(onOpenGames: () -> Unit) {
                         0xFF3B82F6.toInt(), // blue
                         0xFF10B981.toInt(), // green
                         0xFFF59E0B.toInt(), // amber
-                        0xFFEF4444.toInt(), // red
+                        0xFFEF4444.toInt()  // red
                     ).forEach { c ->
-                        val selected = bubbleColor == c
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
@@ -199,58 +248,111 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             }
         }
 
-        // Toggles
+        // ===== TOGGLES =====
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Jitter gesture", Modifier.weight(1f), color = PurpleDark)
-            Switch(checked = jitter, onCheckedChange = {
-                jitter = it; Prefs.setJitter(ctx, it); DragEngine.jitter = it
-            })
+            Switch(
+                checked = jitter,
+                onCheckedChange = {
+                    jitter = it
+                    Prefs.setJitter(ctx, it)
+                    DragEngine.jitter = it
+                }
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Bubble overlay", Modifier.weight(1f), color = PurpleDark)
-            Switch(checked = bubble, onCheckedChange = {
-                bubble = it; Prefs.setBubbleVisible(ctx, it)
-            })
+            Switch(
+                checked = bubble,
+                onCheckedChange = {
+                    bubble = it
+                    Prefs.setBubbleVisible(ctx, it)
+                }
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Auto-enable saat game", Modifier.weight(1f), color = PurpleDark)
-            Switch(checked = autoEnable, onCheckedChange = {
-                autoEnable = it; Prefs.setAutoEnable(ctx, it)
-            })
+            Switch(
+                checked = autoEnable,
+                onCheckedChange = {
+                    autoEnable = it
+                    Prefs.setAutoEnable(ctx, it)
+                }
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Shizuku fallback", Modifier.weight(1f), color = PurpleDark)
-            Switch(checked = shizukuFallback, onCheckedChange = {
-                shizukuFallback = it; Prefs.setShizukuFallback(ctx, it)
-            })
+            Switch(
+                checked = shizukuFallback,
+                onCheckedChange = {
+                    shizukuFallback = it
+                    Prefs.setShizukuFallback(ctx, it)
+                }
+            )
         }
 
-        // Main toggle
+        // ===== FULLSCREEN DRAG (v1.4) =====
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Full-screen drag", color = PurpleDark)
+                Text(
+                    if (Build.VERSION.SDK_INT >= 34)
+                        "Tangkep touch di seluruh layar (Android 14+)"
+                    else
+                        "Butuh Android 14+ (API ${Build.VERSION.SDK_INT})",
+                    fontSize = 10.sp,
+                    color = Color.Gray
+                )
+            }
+            Switch(
+                checked = fullscreen,
+                enabled = Build.VERSION.SDK_INT >= 34,
+                onCheckedChange = {
+                    fullscreen = it
+                    Prefs.setFullscreen(ctx, it)
+                }
+            )
+        }
+
+        // ===== MAIN TOGGLE =====
         Button(
             onClick = {
                 enabled = !enabled
                 Prefs.setEnabled(ctx, enabled)
                 DragEngine.enabled = enabled
-                if (enabled) ctx.startForegroundService(Intent(ctx, FloatingOverlayService::class.java))
-                else ctx.stopService(Intent(ctx, FloatingOverlayService::class.java))
+                if (enabled) {
+                    ctx.startForegroundService(
+                        Intent(ctx, FloatingOverlayService::class.java)
+                    )
+                } else {
+                    ctx.stopService(Intent(ctx, FloatingOverlayService::class.java))
+                }
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (enabled) PurpleDark else Purple,
                 contentColor = White
             ),
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(56.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
         ) {
             Icon(if (enabled) Icons.Default.Stop else Icons.Default.PlayArrow, null)
             Spacer(Modifier.width(8.dp))
-            Text(if (enabled) "Matikan Drag Assist" else "Aktifkan Drag Assist",
-                fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                if (enabled) "Matikan Drag Assist" else "Aktifkan Drag Assist",
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
         }
 
+        // ===== KELOLA GAME =====
         OutlinedButton(
             onClick = onOpenGames,
             shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.fillMaxWidth().height(52.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
         ) {
             Icon(Icons.Default.Gamepad, null, tint = Purple)
             Spacer(Modifier.width(8.dp))
@@ -258,18 +360,38 @@ fun HomeScreen(onOpenGames: () -> Unit) {
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Reszx v1.3 — 10 fitur baru jalan.", fontSize = 11.sp, color = Color.Gray)
+        Text(
+            "Reszx v1.4 — full-screen drag, 53 fitur jalan.",
+            fontSize = 11.sp,
+            color = Color.Gray
+        )
     }
 }
 
 @Composable
-fun StatusCard(title: String, ok: Boolean, labels: Pair<String, String>, onFix: () -> Unit) {
+private fun MiniStat(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontWeight = FontWeight.Black, color = Purple, fontSize = 15.sp)
+        Text(label, fontSize = 10.sp, color = Color.Gray)
+    }
+}
+
+@Composable
+fun StatusCard(
+    title: String,
+    ok: Boolean,
+    labels: Pair<String, String>,
+    onFix: () -> Unit
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = White),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 if (ok) Icons.Default.CheckCircle else Icons.Default.Warning,
                 null,
@@ -278,9 +400,17 @@ fun StatusCard(title: String, ok: Boolean, labels: Pair<String, String>, onFix: 
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, fontWeight = FontWeight.Bold, color = PurpleDark)
-                Text(if (ok) labels.first else labels.second, fontSize = 12.sp, color = Color.Gray)
+                Text(
+                    if (ok) labels.first else labels.second,
+                    fontSize = 12.sp,
+                    color = Color.Gray
+                )
             }
-            if (!ok) TextButton(onClick = onFix) { Text("Aktifkan", color = Purple) }
+            if (!ok) {
+                TextButton(onClick = onFix) {
+                    Text("Aktifkan", color = Purple)
+                }
+            }
         }
     }
 }
