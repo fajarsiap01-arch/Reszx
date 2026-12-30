@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Reszx</string>
+    <string name="acc_desc">Reszx butuh AccessibilityService untuk drag assist.</string>
+    <string name="notif_channel">Reszx Drag Service</string>
+</resources>
