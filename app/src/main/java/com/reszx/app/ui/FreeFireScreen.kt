@@ -1,6 +1,10 @@
 package com.reszx.app.ui
 
 import android.content.Intent
+import android.provider.Settings
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +28,7 @@ import com.reszx.app.shizuku.ShizukuBridge
 @Composable
 fun FreeFireScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var shizukuOk by remember { mutableStateOf(ShizukuBridge.hasPermission()) }
     var mode by remember { mutableStateOf(Prefs.getMode(ctx)) }
@@ -122,13 +127,19 @@ fun FreeFireScreen(onBack: () -> Unit) {
             if (!shizukuOk) {
                 log = "✗ Shizuku belum aktif. Tekan Aktifkan dulu."
             } else {
-                val (ok, details) = applyAll()
-                DragEngine.mode = mode
-                DragEngine.jitter = jitter
-                DragEngine.enabled = true
-                Prefs.setEnabled(ctx, true)
-                ctx.startForegroundService(Intent(ctx, FloatingOverlayService::class.java))
-                log = if (ok) "✓ INJECT berhasil.\n$details" else "⚠ Sebagian gagal:\n$details"
+                if (!Settings.canDrawOverlays(ctx)) {
+                    log = "✗ Izin tampil di atas aplikasi lain belum aktif."
+                } else {
+                    scope.launch {
+                        val (ok, details) = withContext(Dispatchers.IO) { applyAll() }
+                        DragEngine.mode = mode
+                        DragEngine.jitter = jitter
+                        DragEngine.enabled = true
+                        Prefs.setEnabled(ctx, true)
+                        ctx.startForegroundService(Intent(ctx, FloatingOverlayService::class.java))
+                        log = if (ok) "✓ INJECT selesai.\n$details" else "⚠ Sebagian gagal:\n$details"
+                    }
+                }
             }
         }
 
