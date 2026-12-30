@@ -1,6 +1,7 @@
 package com.reszx.app.ui
 
 import android.content.pm.PackageManager
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -105,6 +106,3 @@ fun GameListScreen(onBack: () -> Unit) {
     }
 }
 
-@Composable
-private fun Modifier.clickable(onClick: () -> Unit): Modifier =
-    this.then(androidx.compose.foundation.clickable(onClick = onClick))
