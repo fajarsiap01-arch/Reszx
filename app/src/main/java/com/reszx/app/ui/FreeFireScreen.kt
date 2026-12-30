@@ -1,13 +1,7 @@
 package com.reszx.app.ui
 
 import android.content.Intent
-import android.provider.Settings
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +24,10 @@ import com.reszx.app.shizuku.ShizukuBridge
 @Composable
 fun FreeFireScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var shizukuOk by remember { mutableStateOf(ShizukuBridge.hasPermission()) }
+    var inputOk by remember { mutableStateOf(false) }
     var mode by remember { mutableStateOf(Prefs.getMode(ctx)) }
-    var fullscreen by remember { mutableStateOf(Prefs.isFullscreen(ctx)) }
     var jitter by remember { mutableStateOf(Prefs.isJitter(ctx)) }
 
     var touchOptimized by remember { mutableStateOf(false) }
@@ -43,8 +36,16 @@ fun FreeFireScreen(onBack: () -> Unit) {
     var noBatterySaver by remember { mutableStateOf(false) }
     var optimizedBoost by remember { mutableStateOf(false) }
 
-    var showCrosshair by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf("Pilih fitur lalu tekan INJECT.") }
+
+    // cek input command sekali pas masuk
+    LaunchedEffect(shizukuOk) {
+        if (shizukuOk) {
+            inputOk = ShizukuBridge.checkInputAvailable()
+        } else {
+            inputOk = false
+        }
+    }
 
     fun applyAll(): Pair<Boolean, String> {
         val sb = StringBuilder()
@@ -65,57 +66,8 @@ fun FreeFireScreen(onBack: () -> Unit) {
         return okAll to sb.toString().trim()
     }
 
-    if (showCrosshair) {
-        var style by remember { mutableStateOf(Prefs.getCrosshairStyle(ctx)) }
-        var color by remember { mutableStateOf(Prefs.getCrosshairColor(ctx)) }
-        var size by remember { mutableStateOf(Prefs.getCrosshairSize(ctx).toFloat()) }
-        var opacity by remember { mutableStateOf(Prefs.getCrosshairOpacity(ctx).toFloat()) }
-        val colors = listOf(0xFFFFFFFF.toInt(), 0xFF0080FF.toInt(), 0xFFFF0000.toInt(), 0xFFFFDD00.toInt(), 0xFF00DD44.toInt())
-        AlertDialog(
-            onDismissRequest = { showCrosshair = false },
-            title = { Text("Crosshair") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Gaya")
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("+", "⊕", "•", "⌗", "◎").forEachIndexed { i, label ->
-                            TextButton(onClick = { style = i; Prefs.setCrosshairStyle(ctx, i) }) {
-                                Text(label, color = if (style == i) Color.Red else Color.White, fontSize = 22.sp)
-                            }
-                        }
-                    }
-                    Text("Warna")
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        colors.forEach { c ->
-                            Button(onClick = { color = c; Prefs.setCrosshairColor(ctx, c) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(c)),
-                                modifier = Modifier.size(36.dp), contentPadding = PaddingValues(0.dp)) {
-                                if (color == c) Text("✓", color = if (c == -1) Color.Black else Color.White)
-                            }
-                        }
-                    }
-                    Text("Ukuran: ${size.toInt()}%")
-                    Slider(value = size, onValueChange = { size = it; Prefs.setCrosshairSize(ctx, it.toInt()) }, valueRange = 10f..100f)
-                    Text("Opasitas: ${opacity.toInt()}%")
-                    Slider(value = opacity, onValueChange = { opacity = it; Prefs.setCrosshairOpacity(ctx, it.toInt()) }, valueRange = 0f..100f)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (Settings.canDrawOverlays(ctx)) {
-                        Prefs.setCrosshairOn(ctx, true)
-                        ctx.startForegroundService(Intent(ctx, CrosshairService::class.java))
-                        log = "Crosshair aktif."
-                        showCrosshair = false
-                    } else log = "Izin overlay belum aktif."
-                }) { Text("Aktifkan") }
-            },
-            dismissButton = { TextButton(onClick = { showCrosshair = false }) { Text("Tutup") } }
-        )
-    }
-
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF100E23), Color(0xFF241847)))).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,14 +75,19 @@ fun FreeFireScreen(onBack: () -> Unit) {
             Text("FREE FIRE", fontWeight = FontWeight.Black, fontSize = 18.sp, color = White)
         }
 
-        // Shizuku gate
+        // Status gate
         Row(
             Modifier.background(BgDark2, RoundedCornerShape(20.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(8.dp).background(if (shizukuOk) GreenOk else RedWarn, RoundedCornerShape(4.dp)))
             Spacer(Modifier.width(6.dp))
-            Text(if (shizukuOk) "Shizuku: TERHUBUNG" else "Shizuku: BELUM AKTIF",
+            Text(if (shizukuOk) "Shizuku: ON" else "Shizuku: OFF",
+                fontSize = 11.sp, color = White)
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(8.dp).background(if (inputOk) GreenOk else RedWarn, RoundedCornerShape(4.dp)))
+            Spacer(Modifier.width(6.dp))
+            Text(if (inputOk) "input: OK" else "input: ??",
                 fontSize = 11.sp, color = White)
             if (!shizukuOk) {
                 Spacer(Modifier.width(6.dp))
@@ -140,7 +97,7 @@ fun FreeFireScreen(onBack: () -> Unit) {
             }
         }
 
-        Text("Pilih fitur (tombol hijau = dipilih), lalu tekan INJECT.",
+        Text("v2.2: semua drag lewat Shizuku `input swipe`. Wajib Shizuku ON.",
             fontSize = 11.sp, color = TextMuted)
 
         // === SENSITIVITY ===
@@ -165,9 +122,6 @@ fun FreeFireScreen(onBack: () -> Unit) {
 
         // === DRAG ===
         Section("Drag Assist")
-        ModeButton("Full-screen drag", fullscreen) {
-            fullscreen = !fullscreen; Prefs.setFullscreen(ctx, fullscreen)
-        }
         ModeButton("Jitter anti-ban", jitter) {
             jitter = !jitter; Prefs.setJitter(ctx, jitter); DragEngine.jitter = jitter
         }
@@ -178,20 +132,17 @@ fun FreeFireScreen(onBack: () -> Unit) {
         ActionButton("⚡ INJECT", Purple) {
             if (!shizukuOk) {
                 log = "✗ Shizuku belum aktif. Tekan Aktifkan dulu."
+            } else if (!inputOk) {
+                log = "✗ `input` command nggak tersedia di shell Shizuku."
             } else {
-                if (!Settings.canDrawOverlays(ctx)) {
-                    log = "✗ Izin tampil di atas aplikasi lain belum aktif."
-                } else {
-                    scope.launch {
-                        val (ok, details) = withContext(Dispatchers.IO) { applyAll() }
-                        DragEngine.mode = mode
-                        DragEngine.jitter = jitter
-                        DragEngine.enabled = true
-                        Prefs.setEnabled(ctx, true)
-                        ctx.startForegroundService(Intent(ctx, FloatingOverlayService::class.java))
-                        log = if (ok) "✓ INJECT selesai.\n$details" else "⚠ Sebagian gagal:\n$details"
-                    }
-                }
+                val (ok, details) = applyAll()
+                DragEngine.mode = mode
+                DragEngine.jitter = jitter
+                DragEngine.enabled = true
+                Prefs.setEnabled(ctx, true)
+                ctx.startForegroundService(Intent(ctx, FloatingOverlayService::class.java))
+                log = if (ok) "✓ INJECT berhasil. Drag via Shizuku aktif.\n$details"
+                else "⚠ Sebagian tweak gagal:\n$details"
             }
         }
 
@@ -214,21 +165,13 @@ fun FreeFireScreen(onBack: () -> Unit) {
             ctx.stopService(Intent(ctx, FloatingOverlayService::class.java))
             ctx.stopService(Intent(ctx, CrosshairService::class.java))
             ctx.stopService(Intent(ctx, MonitorService::class.java))
-            Prefs.setMonitorOn(ctx, false)
-            Prefs.setCrosshairOn(ctx, false)
             log = "✓ Semua dimatikan."
         }
 
         ActionButton("Tampilkan Monitoring", BgDark2) {
-            if (!Settings.canDrawOverlays(ctx)) {
-                log = "Izin overlay belum aktif. Izinkan tampil di atas aplikasi lain."
-            } else {
-                runCatching {
-                    ctx.startForegroundService(Intent(ctx, MonitorService::class.java))
-                    Prefs.setMonitorOn(ctx, true)
-                }.onSuccess { log = "Permintaan monitor dikirim." }
-                 .onFailure { log = "Monitor gagal: ${it.message}" }
-            }
+            Prefs.setMonitorOn(ctx, true)
+            ctx.startForegroundService(Intent(ctx, MonitorService::class.java))
+            log = "✓ Monitor aktif."
         }
 
         ActionButton("Matikan Monitoring", BgDark2) {
@@ -237,12 +180,29 @@ fun FreeFireScreen(onBack: () -> Unit) {
             log = "✓ Monitor dimatikan."
         }
 
-        ActionButton("Atur Crosshair", BgDark2) { showCrosshair = true }
+        ActionButton("Atur Crosshair", BgDark2) {
+            Prefs.setCrosshairOn(ctx, true)
+            ctx.startForegroundService(Intent(ctx, CrosshairService::class.java))
+            log = "Crosshair aktif."
+        }
 
         ActionButton("Matikan Crosshair", BgDark2) {
             Prefs.setCrosshairOn(ctx, false)
             ctx.stopService(Intent(ctx, CrosshairService::class.java))
             log = "Crosshair dimatikan."
+        }
+
+        // Statistik swipe
+        Text("Statistik", fontSize = 11.sp, color = TextMuted, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = BgDark2),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Text("✓ ${DragEngine.swipesSent}", color = GreenOk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("✗ ${DragEngine.swipesFailed}", color = RedWarn, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
         Spacer(Modifier.height(6.dp))
@@ -274,7 +234,7 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
             contentColor = White
         ),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(44.dp).border(1.dp, Color(0xFF7056A3), RoundedCornerShape(14.dp))
+        modifier = Modifier.fillMaxWidth().height(44.dp)
     ) {
         Text(if (selected) "✓ $label" else label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
@@ -286,7 +246,7 @@ private fun ActionButton(label: String, color: Color, onClick: () -> Unit) {
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = White),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(46.dp).border(1.dp, Color(0xFF7056A3), RoundedCornerShape(14.dp))
+        modifier = Modifier.fillMaxWidth().height(46.dp)
     ) {
         Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
