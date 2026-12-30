@@ -27,10 +27,18 @@ object ShizukuBridge {
         Shizuku.requestPermission(REQ_CODE)
     }
 
+    private fun newProcess(args: Array<String>, env: Array<String>?, dir: String?): Any? {
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+        )
+        method.isAccessible = true
+        return method.invoke(null, args, env, dir)
+    }
+
     fun launchApp(pkg: String) {
         if (!hasPermission()) return
         runCatching {
-            Shizuku.newProcess(
+            newProcess(
                 arrayOf("sh", "-c", "monkey -p $pkg -c android.intent.category.LAUNCHER 1"),
                 null, null
             )
@@ -39,7 +47,7 @@ object ShizukuBridge {
 
     fun shell(cmd: String) {
         if (!hasPermission()) return
-        runCatching { Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null) }
+        runCatching { newProcess(arrayOf("sh", "-c", cmd), null, null) }
     }
 
     /**
