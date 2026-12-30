@@ -48,6 +48,7 @@ class CrosshairService : Service() {
             }
             override fun onDraw(canvas: Canvas) {
                 super.onDraw(canvas)
+                paint.style = Paint.Style.STROKE
                 val cx = width / 2f; val cy = height / 2f
                 val r = 10f * density
                 canvas.drawCircle(cx, cy, r, paint)
