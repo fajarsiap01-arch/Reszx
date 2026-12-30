@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.*
 import com.reszx.app.core.DragEngine
 import com.reszx.app.core.Prefs
-import com.reszx.app.shizuku.ShizukuBridge
 import com.reszx.app.ui.GameListScreen
 import com.reszx.app.ui.HomeScreen
 import com.reszx.app.ui.ReszxTheme
