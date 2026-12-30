@@ -92,7 +92,7 @@ fun HomeScreen(
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Selamat Datang\ndi RESZX TOOLS!", fontWeight = FontWeight.Black, color = White, fontSize = 16.sp)
+                    Text("Selamat Datang\ndi RESZX", fontWeight = FontWeight.Black, color = White, fontSize = 16.sp)
                     Spacer(Modifier.height(6.dp))
                     Text("Upgrade dan atur fitur Reszx.", fontSize = 11.sp, color = TextMuted)
                     Spacer(Modifier.height(10.dp))
@@ -193,7 +193,8 @@ private fun MainTile(
         Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF493D69), Color(0xFF292044)))).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = PurpleLight, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(label, color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text(label, modifier = Modifier.weight(1f), color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Icon(Icons.Default.ChevronRight, null, tint = PurpleLight, modifier = Modifier.size(16.dp))
         }
     }
 }
