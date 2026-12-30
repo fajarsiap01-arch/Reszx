@@ -37,29 +37,37 @@ class CrosshairService : Service() {
     private fun attachCrosshair() {
         if (view != null) return
         val size = (80 * resources.displayMetrics.density).toInt()
-        val color = Prefs.getCrosshairColor(this)
         val density = resources.displayMetrics.density
-
         val cv = object : View(this) {
-            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color
-                strokeWidth = 3f * density
-                style = Paint.Style.STROKE
-            }
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onDraw(canvas: Canvas) {
                 super.onDraw(canvas)
-                paint.style = Paint.Style.STROKE
+                val ctx = this@CrosshairService
                 val cx = width / 2f; val cy = height / 2f
-                val r = 10f * density
-                canvas.drawCircle(cx, cy, r, paint)
-                // 4 garis cross
-                canvas.drawLine(cx - 22f * density, cy, cx - 4f * density, cy, paint)
-                canvas.drawLine(cx + 4f * density, cy, cx + 22f * density, cy, paint)
-                canvas.drawLine(cx, cy - 22f * density, cx, cy - 4f * density, paint)
-                canvas.drawLine(cx, cy + 4f * density, cx, cy + 22f * density, paint)
-                // center dot
-                paint.style = Paint.Style.FILL
-                canvas.drawCircle(cx, cy, 2f * density, paint)
+                val scale = density * Prefs.getCrosshairSize(ctx) / 50f
+                paint.color = Prefs.getCrosshairColor(ctx)
+                paint.alpha = (Prefs.getCrosshairOpacity(ctx) * 255 / 100).coerceIn(0, 255)
+                paint.strokeWidth = 2.5f * scale
+                paint.style = Paint.Style.STROKE
+                fun cross() {
+                    canvas.drawLine(cx-20*scale,cy,cx-5*scale,cy,paint)
+                    canvas.drawLine(cx+5*scale,cy,cx+20*scale,cy,paint)
+                    canvas.drawLine(cx,cy-20*scale,cx,cy-5*scale,paint)
+                    canvas.drawLine(cx,cy+5*scale,cx,cy+20*scale,paint)
+                }
+                when (Prefs.getCrosshairStyle(ctx)) {
+                    0 -> cross()
+                    1 -> { canvas.drawCircle(cx,cy,12*scale,paint); cross() }
+                    2 -> { paint.style = Paint.Style.FILL; canvas.drawCircle(cx,cy,3*scale,paint) }
+                    3 -> {
+                        for (sx in listOf(-1f,1f)) for (sy in listOf(-1f,1f)) {
+                            canvas.drawLine(cx+sx*17*scale,cy+sy*17*scale,cx+sx*8*scale,cy+sy*17*scale,paint)
+                            canvas.drawLine(cx+sx*17*scale,cy+sy*17*scale,cx+sx*17*scale,cy+sy*8*scale,paint)
+                        }
+                    }
+                    else -> { canvas.drawCircle(cx,cy,15*scale,paint); paint.style=Paint.Style.FILL; canvas.drawCircle(cx,cy,2*scale,paint) }
+                }
+                postInvalidateDelayed(200)
             }
         }
 
