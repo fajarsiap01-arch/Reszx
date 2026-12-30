@@ -33,7 +33,7 @@ class MonitorService : Service() {
             val pkg = Foreground.currentPackage(this@MonitorService) ?: "?"
             val m = DragEngine.mode.label
             val shiz = if (ShizukuBridge.hasPermission()) "ON" else "OFF"
-            tv?.text = "FPS:$fps  ·  Mode:$m\nShizuku:$shiz\n$pkg"
+            tv?.text = "FPS: N/A  ·  Mode:$m\nShizuku:$shiz\n$pkg"
             handler.postDelayed(this, 250)
         }
     }
