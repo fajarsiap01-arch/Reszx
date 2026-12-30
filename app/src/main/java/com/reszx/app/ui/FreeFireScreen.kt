@@ -6,6 +6,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,7 +65,7 @@ fun FreeFireScreen(onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF100E23), Color(0xFF241847)))).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +220,7 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
             contentColor = White
         ),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(44.dp)
+        modifier = Modifier.fillMaxWidth().height(44.dp).border(1.dp, Color(0xFF7056A3), RoundedCornerShape(14.dp))
     ) {
         Text(if (selected) "✓ $label" else label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
@@ -230,7 +232,7 @@ private fun ActionButton(label: String, color: Color, onClick: () -> Unit) {
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = White),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().height(46.dp)
+        modifier = Modifier.fillMaxWidth().height(46.dp).border(1.dp, Color(0xFF7056A3), RoundedCornerShape(14.dp))
     ) {
         Text(label, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     }
