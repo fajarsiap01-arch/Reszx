@@ -25,6 +25,7 @@ class FloatingOverlayService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
+            if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
             val pkg = Foreground.currentPackage(this@FloatingOverlayService)
             DragEngine.mode = Prefs.resolveMode(this@FloatingOverlayService, pkg)
             DragEngine.jitter = Prefs.isJitter(this@FloatingOverlayService)
@@ -56,6 +57,7 @@ class FloatingOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         startForeground(1, buildNotif())
         DragEngine.enabled = Prefs.isEnabled(this)
