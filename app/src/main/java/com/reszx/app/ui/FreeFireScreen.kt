@@ -43,6 +43,7 @@ fun FreeFireScreen(onBack: () -> Unit) {
     var noBatterySaver by remember { mutableStateOf(false) }
     var optimizedBoost by remember { mutableStateOf(false) }
 
+    var showCrosshair by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf("Pilih fitur lalu tekan INJECT.") }
 
     fun applyAll(): Pair<Boolean, String> {
@@ -62,6 +63,55 @@ fun FreeFireScreen(onBack: () -> Unit) {
         if (optimizedBoost) run("Optimized Boost") { Tweaks.optimizedBoost() }
 
         return okAll to sb.toString().trim()
+    }
+
+    if (showCrosshair) {
+        var style by remember { mutableStateOf(Prefs.getCrosshairStyle(ctx)) }
+        var color by remember { mutableStateOf(Prefs.getCrosshairColor(ctx)) }
+        var size by remember { mutableStateOf(Prefs.getCrosshairSize(ctx).toFloat()) }
+        var opacity by remember { mutableStateOf(Prefs.getCrosshairOpacity(ctx).toFloat()) }
+        val colors = listOf(0xFFFFFFFF.toInt(), 0xFF0080FF.toInt(), 0xFFFF0000.toInt(), 0xFFFFDD00.toInt(), 0xFF00DD44.toInt())
+        AlertDialog(
+            onDismissRequest = { showCrosshair = false },
+            title = { Text("Crosshair") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Gaya")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("+", "⊕", "•", "⌗", "◎").forEachIndexed { i, label ->
+                            TextButton(onClick = { style = i; Prefs.setCrosshairStyle(ctx, i) }) {
+                                Text(label, color = if (style == i) Color.Red else Color.White, fontSize = 22.sp)
+                            }
+                        }
+                    }
+                    Text("Warna")
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        colors.forEach { c ->
+                            Button(onClick = { color = c; Prefs.setCrosshairColor(ctx, c) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(c)),
+                                modifier = Modifier.size(36.dp), contentPadding = PaddingValues(0.dp)) {
+                                if (color == c) Text("✓", color = if (c == -1) Color.Black else Color.White)
+                            }
+                        }
+                    }
+                    Text("Ukuran: ${size.toInt()}%")
+                    Slider(value = size, onValueChange = { size = it; Prefs.setCrosshairSize(ctx, it.toInt()) }, valueRange = 10f..100f)
+                    Text("Opasitas: ${opacity.toInt()}%")
+                    Slider(value = opacity, onValueChange = { opacity = it; Prefs.setCrosshairOpacity(ctx, it.toInt()) }, valueRange = 0f..100f)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (Settings.canDrawOverlays(ctx)) {
+                        Prefs.setCrosshairOn(ctx, true)
+                        ctx.startForegroundService(Intent(ctx, CrosshairService::class.java))
+                        log = "Crosshair aktif."
+                        showCrosshair = false
+                    } else log = "Izin overlay belum aktif."
+                }) { Text("Aktifkan") }
+            },
+            dismissButton = { TextButton(onClick = { showCrosshair = false }) { Text("Tutup") } }
+        )
     }
 
     Column(
@@ -179,16 +229,12 @@ fun FreeFireScreen(onBack: () -> Unit) {
             log = "✓ Monitor dimatikan."
         }
 
-        ActionButton("Atur Crosshair", BgDark2) {
-            Prefs.setCrosshairOn(ctx, true)
-            ctx.startForegroundService(Intent(ctx, CrosshairService::class.java))
-            log = "✓ Crosshair aktif."
-        }
+        ActionButton("Atur Crosshair", BgDark2) { showCrosshair = true }
 
         ActionButton("Matikan Crosshair", BgDark2) {
             Prefs.setCrosshairOn(ctx, false)
             ctx.stopService(Intent(ctx, CrosshairService::class.java))
-            log = "✓ Crosshair dimatikan."
+            log = "Crosshair dimatikan."
         }
 
         Spacer(Modifier.height(6.dp))
