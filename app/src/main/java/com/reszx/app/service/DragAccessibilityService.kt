@@ -32,8 +32,7 @@ class DragAccessibilityService : AccessibilityService() {
      * Ini yang bikin drag full-screen bisa jalan tanpa bubble.
      * Di bawah API 34, method ini nggak dipanggil sistem.
      */
-    fun onMotionEvent(event: MotionEvent?) {
-        if (event == null) return
+    override fun onMotionEvent(event: MotionEvent) {
         if (Build.VERSION.SDK_INT < 34) return
         if (!Prefs.isFullscreen(this)) return
         DragEngine.onTouchEvent(event)
