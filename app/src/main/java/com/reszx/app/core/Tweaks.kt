@@ -45,7 +45,5 @@ object Tweaks {
     ))
 
     /** Kirim broadcast ke sistem buat reload setting (trigger frame refresh) */
-    fun reloadSystemUi(): Pair<Boolean, String> = ShizukuBridge.shell(
-        "killall -HUP system_server 2>/dev/null || true"
-    )
+    fun reloadSystemUi(): Pair<Boolean, String> = false to "Tidak didukung: restart system_server dinonaktifkan"
 }
