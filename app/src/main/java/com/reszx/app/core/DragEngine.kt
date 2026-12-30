@@ -3,112 +3,144 @@ package com.reszx.app.core
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import kotlin.math.abs
+import android.view.MotionEvent
 import kotlin.math.hypot
 import kotlin.random.Random
 
 object DragEngine {
 
-    private var lastX = 0f
-    private var lastY = 0f
-    private var lastDispatchX = 0f
-    private var lastDispatchY = 0f
-    private var active = false
+    // per-pointer state (multi-touch)
+    private val pointerX = mutableMapOf<Int, Float>()
+    private val pointerY = mutableMapOf<Int, Float>()
+    private val dispatchX = mutableMapOf<Int, Float>()
+    private val dispatchY = mutableMapOf<Int, Float>()
 
     var service: AccessibilityService? = null
     var mode: SensitivityMode = SensitivityMode.MEDIUM
     var enabled: Boolean = false
     var jitter: Boolean = true
+    var screenHeight: Int = 1920
+    var shizukuFallback: (suspend (Float, Float, Float, Float, Long) -> Unit)? = null
 
-    // throttle: minimal jarak (px) sebelum dispatch gesture baru
     private const val MIN_DELTA = 6f
-    // durasi total gesture per sub-stroke (ms)
     private const val STROKE_DUR = 14L
 
-    fun onTouchStart(x: Float, y: Float) {
+    // === MULTI-TOUCH ===
+    fun onTouchEvent(event: MotionEvent) {
         if (!enabled) return
-        lastX = x; lastY = y
-        lastDispatchX = x; lastDispatchY = y
-        active = true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN,
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val idx = event.actionIndex
+                val id = event.getPointerId(idx)
+                val x = event.getX(idx); val y = event.getY(idx)
+                pointerX[id] = x; pointerY[id] = y
+                dispatchX[id] = x; dispatchY[id] = y
+            }
+            MotionEvent.ACTION_MOVE -> {
+                for (i in 0 until event.pointerCount) {
+                    val id = event.getPointerId(i)
+                    val x = event.getX(i); val y = event.getY(i)
+                    val lastX = pointerX[id] ?: continue
+                    val lastY = pointerY[id] ?: continue
+                    handleMove(id, lastX, lastY, x, y)
+                    pointerX[id] = x; pointerY[id] = y
+                }
+            }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_POINTER_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                val idx = event.actionIndex
+                val id = event.getPointerId(idx)
+                pointerX.remove(id); pointerY.remove(id)
+                dispatchX.remove(id); dispatchY.remove(id)
+            }
+        }
     }
 
+    // backward-compat single-touch
+    fun onTouchStart(x: Float, y: Float) {
+        pointerX[0] = x; pointerY[0] = y
+        dispatchX[0] = x; dispatchY[0] = y
+    }
     fun onTouchMove(x: Float, y: Float) {
-        if (!enabled || !active) return
+        val lastX = pointerX[0] ?: x
+        val lastY = pointerY[0] ?: y
+        handleMove(0, lastX, lastY, x, y)
+        pointerX[0] = x; pointerY[0] = y
+    }
+    fun onTouchEnd() {
+        pointerX.remove(0); pointerY.remove(0)
+        dispatchX.remove(0); dispatchY.remove(0)
+    }
 
-        // throttle: skip kalau gerakan terlalu kecil
+    private fun handleMove(id: Int, lastX: Float, lastY: Float, x: Float, y: Float) {
         val rawDx = x - lastX
         val rawDy = y - lastY
         if (hypot(rawDx, rawDy) < MIN_DELTA) return
 
-        // apply multiplier + headshot bias (bias hanya kalau drag ke atas = y negatif)
-        val bias = if (rawDy < 0f) mode.headshotBias else 0f
-        val dx = rawDx * mode.dragMultiplier * (1f + bias)
-        val dy = rawDy * mode.dragMultiplier * (1f + bias)
+        // multiplier = mode * override slider
+        val mult = MultiplierOverride.effective(mode)
 
-        // jitter random micro-offset
-        val jx = if (jitter) Random.nextFloat() * 3f - 1.5f else 0f
-        val jy = if (jitter) Random.nextFloat() * 3f - 1.5f else 0f
+        // head bias: hanya kalau drag ke atas + posisi jari di area atas
+        val upward = if (rawDy < 0f) 1f else 0f
+        val zoneBias = Offsets.upwardBias(y, screenHeight)
+        val bias = mode.headshotBias * upward * zoneBias
 
-        val startX = lastDispatchX
-        val startY = lastDispatchY
+        val dx = rawDx * mult * (1f + bias)
+        val dy = rawDy * mult * (1f + bias)
+
+        // anti-ban jitter: random offset + durasi random
+        val jx = if (jitter) Random.nextFloat() * 6f - 3f else 0f
+        val jy = if (jitter) Random.nextFloat() * 6f - 3f else 0f
+        val dur = if (jitter) Random.nextLong(10L, 22L) else STROKE_DUR
+
+        val startX = dispatchX[id] ?: lastX
+        val startY = dispatchY[id] ?: lastY
         val endX = x + dx + jx
         val endY = y + dy + jy
 
-        // smooth: pecah gesture jadi N sub-stroke biar karakter nggak lompat
-        dispatchChained(startX, startY, endX, endY, mode.subStrokes, mode.smooth)
+        // sub-stroke count random di sekitar mode.subStrokes (anti-ban pattern)
+        val n = if (jitter) {
+            (mode.subStrokes + Random.nextInt(-1, 2)).coerceAtLeast(1)
+        } else mode.subStrokes
 
-        lastX = x; lastY = y
-        lastDispatchX = endX; lastDispatchY = endY
+        dispatchChained(startX, startY, endX, endY, n, mode.smooth)
+        dispatchX[id] = endX; dispatchY[id] = endY
     }
 
-    fun onTouchEnd() { active = false }
-
-    /**
-     * Pecah satu swipe jadi N sub-stroke berurutan, dengan overlap kecil
-     * dan durasi total = subStrokes * STROKE_DUR.
-     * smooth 0..1 mengatur seberapa halus kurva (interpolation linear vs eased).
-     */
     private fun dispatchChained(
         x1: Float, y1: Float, x2: Float, y2: Float,
         strokes: Int, smooth: Float
     ) {
-        val svc = service ?: return
+        val svc = service
+        if (svc == null) {
+            // fallback ke Shizuku input swipe
+            shizukuFallback?.let { fb ->
+                kotlinx.coroutines.GlobalScope.launch {
+                    fb(x1, y1, x2, y2, STROKE_DUR * strokes)
+                }
+            }
+            return
+        }
         val n = strokes.coerceIn(1, 8)
         val builder = GestureDescription.Builder()
-
         var prevX = x1
         var prevY = y1
         for (i in 1..n) {
-            // eased interpolation: smooth tinggi = ease-out (cepat di awal, pelan di akhir)
             val t = i.toFloat() / n
-            val eased = if (smooth > 0.5f) {
-                // ease-out cubic
-                1f - (1f - t) * (1f - t) * (1f - t)
-            } else {
-                // linear
-                t
-            }
+            val eased = if (smooth > 0.5f) 1f - (1f - t) * (1f - t) * (1f - t) else t
             val cx = x1 + (x2 - x1) * eased
             val cy = y1 + (y2 - y1) * eased
-
-            val path = Path().apply {
-                moveTo(prevX, prevY)
-                lineTo(cx, cy)
-            }
-            builder.addStroke(
-                GestureDescription.StrokeDescription(
-                    path,
-                    0,
-                    STROKE_DUR
-                )
-            )
+            val path = Path().apply { moveTo(prevX, prevY); lineTo(cx, cy) }
+            builder.addStroke(GestureDescription.StrokeDescription(path, 0, STROKE_DUR))
             prevX = cx; prevY = cy
         }
-
         runCatching { svc.dispatchGesture(builder.build(), null, null) }
     }
 
     fun reset() {
-        active = false
+        pointerX.clear(); pointerY.clear()
+        dispatchX.clear(); dispatchY.clear()
     }
 }
