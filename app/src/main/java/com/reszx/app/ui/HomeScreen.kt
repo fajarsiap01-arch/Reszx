@@ -3,6 +3,11 @@ package com.reszx.app.ui
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
@@ -57,7 +62,7 @@ fun HomeScreen(
             Box(
                 Modifier.size(44.dp).background(Brush.verticalGradient(listOf(Color(0xFF534578), Color(0xFF292044))), RoundedCornerShape(12.dp)).border(1.dp, Color(0xFF7056A3), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Default.Star, null, tint = PurpleLight) }
+            ) { CrownMark() }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("RESZX TOOLS", fontWeight = FontWeight.Black, fontSize = 18.sp, color = White)
@@ -89,7 +94,7 @@ fun HomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Selamat Datang\ndi RESZX TOOLS!", fontWeight = FontWeight.Black, color = White, fontSize = 16.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text("Atur fitur dan sensitivitas Reszx.", fontSize = 11.sp, color = TextMuted)
+                    Text("Upgrade dan atur fitur Reszx.", fontSize = 11.sp, color = TextMuted)
                     Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = onOpenFreeFire,
@@ -97,7 +102,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("Mulai →", fontWeight = FontWeight.Bold) }
                 }
-                Icon(Icons.Default.Android, null, tint = PurpleLight, modifier = Modifier.size(80.dp))
+                AstronautMark()
             }
         }
 
@@ -190,5 +195,32 @@ private fun MainTile(
             Spacer(Modifier.width(8.dp))
             Text(label, color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
+    }
+}
+@Composable
+private fun CrownMark() {
+    Canvas(Modifier.size(27.dp)) {
+        val w = size.width; val h = size.height
+        val p = Path().apply {
+            moveTo(w*.08f,h*.27f); lineTo(w*.31f,h*.46f)
+            lineTo(w*.50f,h*.13f); lineTo(w*.69f,h*.46f)
+            lineTo(w*.92f,h*.27f); lineTo(w*.84f,h*.75f)
+            lineTo(w*.16f,h*.75f); close()
+        }
+        drawPath(p, PurpleLight)
+        drawRoundRect(PurpleLight, Offset(w*.17f,h*.83f), Size(w*.66f,h*.08f), CornerRadius(h*.04f))
+    }
+}
+
+@Composable
+private fun AstronautMark() {
+    Canvas(Modifier.size(88.dp)) {
+        val w = size.width; val h = size.height
+        drawOval(Color(0xFF44318B), Offset(w*.05f,h*.86f), Size(w*.9f,h*.12f))
+        drawRoundRect(Color(0xFFBDB0F3), Offset(w*.27f,h*.53f), Size(w*.46f,h*.38f), CornerRadius(w*.10f))
+        drawCircle(Color(0xFFE4DFFF), w*.30f, Offset(w*.50f,h*.35f))
+        drawOval(Color(0xFF17132F), Offset(w*.28f,h*.19f), Size(w*.44f,h*.31f))
+        drawRoundRect(Color(0xFF7254D7), Offset(w*.40f,h*.70f), Size(w*.20f,h*.12f), CornerRadius(w*.02f))
+        drawCircle(PurpleLight, w*.035f, Offset(w*.12f,h*.20f))
     }
 }
