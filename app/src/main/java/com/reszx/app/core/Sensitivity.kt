@@ -1,15 +1,5 @@
 package com.reszx.app.core
 
-/**
- * Konsep: user set sensi FF ke 0 (paling rendah).
- * Reszx yang inject gerakan drag lewat dispatchGesture.
- * Jadi angka di bawah = kekuatan dorongan Reszx, bukan sensi game.
- *
- * dragMultiplier   : pengali delta jari → swipe (makin tinggi = makin licin)
- * headshotBias     : bias tambahan saat drag ke atas (arah head)
- * smooth           : 0..1, makin tinggi = makin dipecah sub-stroke (halus)
- * subStrokes       : jumlah pecahan gesture (biar nggak overshoot)
- */
 enum class SensitivityMode(
     val label: String,
     val desc: String,
@@ -33,4 +23,15 @@ enum class SensitivityMode(
         "Drag pelan sudah headshot — sensi FF 0",
         3.4f, 0.80f, 0.85f, 5
     )
+}
+
+/**
+ * Override manual: kalau user geser slider, multiplier efektif
+ * = mode.dragMultiplier * sliderMultiplier (0.5..4.0).
+ * Disimpan di Prefs sebagai float.
+ */
+object MultiplierOverride {
+    var value: Float = 1.0f
+    fun effective(mode: SensitivityMode): Float =
+        (mode.dragMultiplier * value).coerceIn(0.4f, 8.0f)
 }
