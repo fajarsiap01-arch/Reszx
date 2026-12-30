@@ -4,17 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.reszx.app.core.DragEngine
-import com.reszx.app.core.Prefs
 
 /**
- * v2.2-fix: onMotionEvent() DIHAPUS.
- * Alasan: (1) SDK 34 butuh setMotionEventSources() manual,
- *         (2) FLAG_REQUEST_TOUCH_EXPLORATION_MODE blokir touchscreen event,
- *         (3) signature override di Kotlin nggak valid tanpa itu.
- *
- * Touch sekarang ditangkep lewat BUBBLE OVERLAY (FloatingOverlayService),
- * feed ke DragEngine.onTouchEvent(). Fullscreen mode dihapus —
- * bubble = satu-satunya jalur input yang reliable.
+ * v2.3: AccessibilityService cuma buat TANDA interaksi selesai (reset state).
+ * Touch real ditangkep di FullscreenTouchService (overlay fullscreen) +
+ * FloatingOverlayService (bubble).
+ * onMotionEvent() dihapus — nggak reliable tanpa setMotionEventSources().
  */
 class DragAccessibilityService : AccessibilityService() {
 
