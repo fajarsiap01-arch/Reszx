@@ -32,14 +32,12 @@ class FloatingOverlayService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
-            // 1. resolve mode & state
             val pkg = Foreground.currentPackage(this@FloatingOverlayService)
             DragEngine.mode = Prefs.resolveMode(this@FloatingOverlayService, pkg)
             DragEngine.jitter = Prefs.isJitter(this@FloatingOverlayService)
             DragEngine.screenHeight = resources.displayMetrics.heightPixels
             MultiplierOverride.value = Prefs.getMultOverride(this@FloatingOverlayService)
 
-            // 2. auto-enable saat game di foreground (butuh Shizuku ON)
             if (Prefs.isAutoEnable(this@FloatingOverlayService)) {
                 val games = Prefs.getGames(this@FloatingOverlayService)
                 val inGame = pkg != null && games.contains(pkg)
@@ -53,13 +51,24 @@ class FloatingOverlayService : Service() {
                 }
             }
 
-            // 3. kalau Shizuku mati → engine dipaksa off
             if (!ShizukuBridge.hasPermission() && DragEngine.enabled) {
                 DragEngine.enabled = false
             }
 
-            // 4. bubble show/hide
+            // Fullscreen touch = ON kalau fullscreen mode aktif
             val fullscreen = Prefs.isFullscreen(this@FloatingOverlayService)
+            if (fullscreen) {
+                // start fullscreen service kalau belum
+                runCatching {
+                    startForegroundService(Intent(this@FloatingOverlayService, FullscreenTouchService::class.java))
+                }
+            } else {
+                runCatching {
+                    stopService(Intent(this@FloatingOverlayService, FullscreenTouchService::class.java))
+                }
+            }
+
+            // Bubble = cuma muncul kalau fullscreen OFF (biar nggak dobel)
             val wantBubble = Prefs.isBubbleVisible(this@FloatingOverlayService) && !fullscreen
             if (wantBubble && bubble == null) attachBubble()
             if (!wantBubble && bubble != null) detachBubble()
@@ -146,7 +155,6 @@ class FloatingOverlayService : Service() {
                         Prefs.setBubbleY(this@FloatingOverlayService, params.y)
                     }
                 }
-                // feed SEMUA event ke DragEngine (multi-touch aware)
                 DragEngine.onTouchEvent(e)
                 return true
             }
