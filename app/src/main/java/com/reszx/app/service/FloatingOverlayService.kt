@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -14,23 +15,50 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.ImageView
 import androidx.core.app.NotificationCompat
 import com.reszx.app.R
 import com.reszx.app.core.DragEngine
 import com.reszx.app.core.Foreground
+import com.reszx.app.core.MultiplierOverride
 import com.reszx.app.core.Prefs
+import com.reszx.app.shizuku.ShizukuBridge
 
 class FloatingOverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private var bubble: View? = null
     private val handler = Handler(Looper.getMainLooper())
+    private var lastAutoEnabled = false
+
     private val tick = object : Runnable {
         override fun run() {
             val pkg = Foreground.currentPackage(this@FloatingOverlayService)
             DragEngine.mode = Prefs.resolveMode(this@FloatingOverlayService, pkg)
             DragEngine.jitter = Prefs.isJitter(this@FloatingOverlayService)
+            DragEngine.screenHeight = resources.displayMetrics.heightPixels
+            MultiplierOverride.value = Prefs.getMultOverride(this@FloatingOverlayService)
+
+            // auto-enable saat game foreground (fitur #1)
+            if (Prefs.isAutoEnable(this@FloatingOverlayService)) {
+                val games = Prefs.getGames(this@FloatingOverlayService)
+                val inGame = pkg != null && games.contains(pkg)
+                if (inGame && !lastAutoEnabled) {
+                    DragEngine.enabled = true
+                    lastAutoEnabled = true
+                } else if (!inGame && lastAutoEnabled) {
+                    // game keluar → kalau user manual enable, jangan dimatiin
+                    DragEngine.enabled = Prefs.isEnabled(this@FloatingOverlayService)
+                    lastAutoEnabled = false
+                }
+            }
+
+            // rebind Shizuku fallback
+            DragEngine.shizukuFallback = { x1, y1, x2, y2, dur ->
+                if (Prefs.isShizukuFallback(this@FloatingOverlayService)) {
+                    ShizukuBridge.inputSwipe(x1, y1, x2, y2, dur)
+                }
+            }
+
             handler.postDelayed(this, 1500)
         }
     }
@@ -41,6 +69,8 @@ class FloatingOverlayService : Service() {
         startForeground(1, buildNotif())
         DragEngine.enabled = Prefs.isEnabled(this)
         DragEngine.jitter = Prefs.isJitter(this)
+        DragEngine.screenHeight = resources.displayMetrics.heightPixels
+        MultiplierOverride.value = Prefs.getMultOverride(this)
         if (Prefs.isBubbleVisible(this)) attachBubble()
         handler.post(tick)
     }
@@ -58,8 +88,17 @@ class FloatingOverlayService : Service() {
 
     fun attachBubble() {
         if (bubble != null) return
-        val size = (72 * resources.displayMetrics.density).toInt()
-        val v = ImageView(this).apply { setImageResource(R.drawable.ic_bubble) }
+        val sizeDp = Prefs.getBubbleSize(this)
+        val size = (sizeDp * resources.displayMetrics.density).toInt()
+        val color = Prefs.getBubbleColor(this)
+
+        val v = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+                setStroke((3 * resources.displayMetrics.density).toInt(), 0xFFFFFFFF.toInt())
+            }
+        }
         val params = WindowManager.LayoutParams(
             size, size,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
@@ -70,27 +109,32 @@ class FloatingOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 60; y = 300
+            x = Prefs.getBubbleX(this@FloatingOverlayService)
+            y = Prefs.getBubbleY(this@FloatingOverlayService)
         }
 
         v.setOnTouchListener(object : View.OnTouchListener {
-            var dx = 0f; var dy = 0f; var dragging = false
+            var startX = 0f; var startY = 0f
+            var touchDownX = 0f; var touchDownY = 0f
             override fun onTouch(view: View, e: MotionEvent): Boolean {
-                when (e.action) {
+                when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        dragging = true; dx = e.rawX - params.x; dy = e.rawY - params.y
+                        startX = params.x.toFloat(); startY = params.y.toFloat()
+                        touchDownX = e.rawX; touchDownY = e.rawY
                         DragEngine.onTouchStart(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        if (dragging) {
-                            params.x = (e.rawX - dx).toInt()
-                            params.y = (e.rawY - dy).toInt()
-                            wm.updateViewLayout(view, params)
-                        }
+                        // update posisi bubble (drag)
+                        params.x = (startX + (e.rawX - touchDownX)).toInt()
+                        params.y = (startY + (e.rawY - touchDownY)).toInt()
+                        wm.updateViewLayout(view, params)
+                        // feed drag ke engine
                         DragEngine.onTouchMove(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        dragging = false
+                        // simpan posisi terakhir (fitur #4)
+                        Prefs.setBubbleX(this@FloatingOverlayService, params.x)
+                        Prefs.setBubbleY(this@FloatingOverlayService, params.y)
                         DragEngine.onTouchEnd()
                     }
                 }
