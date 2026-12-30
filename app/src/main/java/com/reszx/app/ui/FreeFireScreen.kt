@@ -214,13 +214,21 @@ fun FreeFireScreen(onBack: () -> Unit) {
             ctx.stopService(Intent(ctx, FloatingOverlayService::class.java))
             ctx.stopService(Intent(ctx, CrosshairService::class.java))
             ctx.stopService(Intent(ctx, MonitorService::class.java))
+            Prefs.setMonitorOn(ctx, false)
+            Prefs.setCrosshairOn(ctx, false)
             log = "✓ Semua dimatikan."
         }
 
         ActionButton("Tampilkan Monitoring", BgDark2) {
-            Prefs.setMonitorOn(ctx, true)
-            ctx.startForegroundService(Intent(ctx, MonitorService::class.java))
-            log = "✓ Monitor aktif."
+            if (!Settings.canDrawOverlays(ctx)) {
+                log = "Izin overlay belum aktif. Izinkan tampil di atas aplikasi lain."
+            } else {
+                runCatching {
+                    ctx.startForegroundService(Intent(ctx, MonitorService::class.java))
+                    Prefs.setMonitorOn(ctx, true)
+                }.onSuccess { log = "Permintaan monitor dikirim." }
+                 .onFailure { log = "Monitor gagal: ${it.message}" }
+            }
         }
 
         ActionButton("Matikan Monitoring", BgDark2) {
