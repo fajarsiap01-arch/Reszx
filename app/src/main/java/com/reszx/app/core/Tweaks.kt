@@ -41,7 +41,7 @@ object Tweaks {
         "settings put global transition_animation_scale 1",
         "settings put global animator_duration_scale 1",
         "settings put global low_power 0",
-        "settings put global always_finish_activities 1"
+        "settings put global always_finish_activities 0"
     ))
 
     /** Kirim broadcast ke sistem buat reload setting (trigger frame refresh) */
