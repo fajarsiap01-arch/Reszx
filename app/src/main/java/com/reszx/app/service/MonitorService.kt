@@ -21,25 +21,35 @@ class MonitorService : Service() {
     private lateinit var wm: WindowManager
     private var tv: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
-    private var frames = 0L
-    private var lastTick = 0L
+    private var previousTotal = 0L
+    private var previousIdle = 0L
+
+    private fun cpuUsage(): String {
+        return try {
+            val fields = java.io.File("/proc/stat").bufferedReader().use { it.readLine() }
+                .trim().split(Regex("\\s+")).drop(1).take(8).map { it.toLong() }
+            if (fields.size < 4) return "N/A"
+            val total = fields.sum()
+            val idle = fields[3] + (fields.getOrNull(4) ?: 0L)
+            val dt = total - previousTotal
+            val di = idle - previousIdle
+            val ready = previousTotal != 0L && dt > 0 && di in 0..dt
+            previousTotal = total
+            previousIdle = idle
+            if (ready) "${((dt - di) * 100 / dt)}%" else "N/A"
+        } catch (_: Exception) { "N/A" }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
-            val now = System.currentTimeMillis()
-            if (lastTick == 0L) lastTick = now
-            val fps = if (now > lastTick) (frames * 1000 / (now - lastTick)) else 0
-            frames++
-            val pkg = Foreground.currentPackage(this@MonitorService) ?: "?"
-            val m = DragEngine.mode.label
-            val shiz = if (ShizukuBridge.hasPermission()) "ON" else "OFF"
             val battery = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
             val level = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val temp = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            val intent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val temp = intent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
             val tempText = if (temp >= 0) "${temp / 10}°C" else "N/A"
-            tv?.text = "CPU —  ·  GPU —  ·  BAT $level%  ·  $tempText  ·  FPS —"
-            handler.postDelayed(this, 250)
+            val batteryText = if (level in 0..100) "$level%" else "N/A"
+            tv?.text = "CPU ${cpuUsage()}  ·  GPU N/A  ·  BAT $batteryText  ·  $tempText  ·  FPS N/A"
+            handler.postDelayed(this, 1000)
         }
     }
 
