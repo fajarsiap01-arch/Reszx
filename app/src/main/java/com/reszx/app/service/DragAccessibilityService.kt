@@ -29,6 +29,7 @@ class DragAccessibilityService : AccessibilityService() {
     }
     override fun onMotionEvent(event: MotionEvent) {
         if (Build.VERSION.SDK_INT < 34) return
+        if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { DragEngine.reset(); return }
         if (!Prefs.isFullscreen(this)) return
         DragEngine.onTouchEvent(event)
     }
