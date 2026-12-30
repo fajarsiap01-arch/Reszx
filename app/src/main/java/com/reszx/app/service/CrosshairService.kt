@@ -18,6 +18,7 @@ class CrosshairService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         startForeground(2, buildNotif())
         attachCrosshair()
@@ -67,6 +68,7 @@ class CrosshairService : Service() {
                     }
                     else -> { canvas.drawCircle(cx,cy,15*scale,paint); paint.style=Paint.Style.FILL; canvas.drawCircle(cx,cy,2*scale,paint) }
                 }
+                if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
                 postInvalidateDelayed(200)
             }
         }
