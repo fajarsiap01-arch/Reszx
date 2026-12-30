@@ -38,7 +38,6 @@ class FloatingOverlayService : Service() {
             DragEngine.screenHeight = resources.displayMetrics.heightPixels
             MultiplierOverride.value = Prefs.getMultOverride(this@FloatingOverlayService)
 
-            // auto-enable saat game foreground (fitur #1)
             if (Prefs.isAutoEnable(this@FloatingOverlayService)) {
                 val games = Prefs.getGames(this@FloatingOverlayService)
                 val inGame = pkg != null && games.contains(pkg)
@@ -46,18 +45,22 @@ class FloatingOverlayService : Service() {
                     DragEngine.enabled = true
                     lastAutoEnabled = true
                 } else if (!inGame && lastAutoEnabled) {
-                    // game keluar → kalau user manual enable, jangan dimatiin
                     DragEngine.enabled = Prefs.isEnabled(this@FloatingOverlayService)
                     lastAutoEnabled = false
                 }
             }
 
-            // rebind Shizuku fallback
             DragEngine.shizukuFallback = { x1, y1, x2, y2, dur ->
                 if (Prefs.isShizukuFallback(this@FloatingOverlayService)) {
                     ShizukuBridge.inputSwipe(x1, y1, x2, y2, dur)
                 }
             }
+
+            // Tampilkan/sembunyiin bubble sesuai mode
+            val fullscreen = Prefs.isFullscreen(this@FloatingOverlayService)
+            val wantBubble = Prefs.isBubbleVisible(this@FloatingOverlayService) && !fullscreen
+            if (wantBubble && bubble == null) attachBubble()
+            if (!wantBubble && bubble != null) detachBubble()
 
             handler.postDelayed(this, 1500)
         }
@@ -71,7 +74,7 @@ class FloatingOverlayService : Service() {
         DragEngine.jitter = Prefs.isJitter(this)
         DragEngine.screenHeight = resources.displayMetrics.heightPixels
         MultiplierOverride.value = Prefs.getMultOverride(this)
-        if (Prefs.isBubbleVisible(this)) attachBubble()
+        if (Prefs.isBubbleVisible(this) && !Prefs.isFullscreen(this)) attachBubble()
         handler.post(tick)
     }
 
@@ -124,15 +127,12 @@ class FloatingOverlayService : Service() {
                         DragEngine.onTouchStart(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        // update posisi bubble (drag)
                         params.x = (startX + (e.rawX - touchDownX)).toInt()
                         params.y = (startY + (e.rawY - touchDownY)).toInt()
                         wm.updateViewLayout(view, params)
-                        // feed drag ke engine
                         DragEngine.onTouchMove(e.rawX, e.rawY)
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        // simpan posisi terakhir (fitur #4)
                         Prefs.setBubbleX(this@FloatingOverlayService, params.x)
                         Prefs.setBubbleY(this@FloatingOverlayService, params.y)
                         DragEngine.onTouchEnd()
