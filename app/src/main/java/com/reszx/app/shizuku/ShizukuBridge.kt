@@ -26,15 +26,25 @@ object ShizukuBridge {
         Shizuku.requestPermission(REQ_CODE)
     }
 
+    // Shizuku 13.1.5 hides newProcess from the public Kotlin API.
+    // Preserve the existing shell execution path through the same method.
+    private fun startProcess(args: Array<String>) {
+        val method = Shizuku::class.java.getDeclaredMethod(
+            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
+        )
+        method.isAccessible = true
+        method.invoke(null, args, null, null)
+    }
+
     fun launchApp(pkg: String) {
         if (!hasPermission()) return
         runCatching {
-            Shizuku.newProcess(arrayOf("sh", "-c", "monkey -p $pkg -c android.intent.category.LAUNCHER 1"), null, null)
+            startProcess(arrayOf("sh", "-c", "monkey -p $pkg -c android.intent.category.LAUNCHER 1"))
         }
     }
 
     fun shell(cmd: String) {
         if (!hasPermission()) return
-        runCatching { Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null) }
+        runCatching { startProcess(arrayOf("sh", "-c", cmd)) }
     }
 }
