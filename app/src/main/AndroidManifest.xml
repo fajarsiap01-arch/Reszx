@@ -40,6 +40,13 @@
                 android:value="Reszx drag" />
         </service>
 
+        <service android:name=".service.FullscreenTouchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Reszx fullscreen touch" />
+        </service>
+
         <service android:name=".service.CrosshairService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
