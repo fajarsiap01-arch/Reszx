@@ -1,6 +1,7 @@
 package com.reszx.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import com.reszx.app.core.DragEngine
 
@@ -18,5 +19,10 @@ class DragAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         DragEngine.service = null
         super.onDestroy()
+    }
+
+    @Suppress("unused")
+    fun forwardTouch(event: MotionEvent) {
+        DragEngine.onTouchEvent(event)
     }
 }
