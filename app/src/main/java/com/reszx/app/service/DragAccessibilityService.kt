@@ -17,8 +17,7 @@ class DragAccessibilityService : AccessibilityService() {
             DragEngine.onTouchEnd()
         }
     }
-    override fun onMotionEvent(event: MotionEvent?) {
-        if (event == null) return
+    override fun onMotionEvent(event: MotionEvent) {
         if (Build.VERSION.SDK_INT < 34) return
         if (!Prefs.isFullscreen(this)) return
         DragEngine.onTouchEvent(event)
