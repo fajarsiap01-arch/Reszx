@@ -99,7 +99,8 @@ class MonitorService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = 24; y = 60
         }
-        wm.addView(v, params); tv = v
+        if (!android.provider.Settings.canDrawOverlays(this)) { stopSelf(); return }
+        try { wm.addView(v, params); tv = v } catch (_: Exception) { stopSelf() }
     }
 
     override fun onDestroy() {
