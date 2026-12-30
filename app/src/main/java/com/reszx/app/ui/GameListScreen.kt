@@ -28,6 +28,7 @@ fun GameListScreen(onBack: () -> Unit) {
     var games by remember { mutableStateOf(Prefs.getGames(ctx)) }
     var installed by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var modeEdit by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         val pm = ctx.packageManager
@@ -38,18 +39,36 @@ fun GameListScreen(onBack: () -> Unit) {
         }.sortedBy { it.first }
     }
 
+    val filtered = remember(installed, query) {
+        if (query.isBlank()) installed
+        else installed.filter {
+            it.first.contains(query, true) || it.second.contains(query, true)
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Bg).padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, null, tint = PurpleDark) }
             Text("Kelola Game", fontSize = 22.sp, fontWeight = FontWeight.Black, color = PurpleDark)
         }
         Spacer(Modifier.height(8.dp))
-        Text("Tap ikon + untuk tambah, ⚙ untuk set mode per-game.",
-            fontSize = 12.sp, color = Color.Gray)
-        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Cari game...", color = Color.Gray) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Purple) },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+
+        Text("✓ tambah/hapus  ·  ⚙ mode per-game  ·  ▶ launch",
+            fontSize = 11.sp, color = Color.Gray)
+        Spacer(Modifier.height(8.dp))
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(installed) { (label, pkg) ->
+            items(filtered) { (label, pkg) ->
                 val added = games.contains(pkg)
                 val perMode = Prefs.getGameMode(ctx, pkg)
                 Card(
@@ -69,15 +88,15 @@ fun GameListScreen(onBack: () -> Unit) {
                         }) {
                             Icon(
                                 if (added) Icons.Default.CheckCircle else Icons.Default.AddCircleOutline,
-                                null,
+                                if (added) "Hapus" else "Tambah",
                                 tint = if (added) Color(0xFF10B981) else Purple
                             )
                         }
                         IconButton(onClick = { modeEdit = label to pkg }) {
-                            Icon(Icons.Default.Settings, null, tint = PurpleDark)
+                            Icon(Icons.Default.Settings, "Set mode", tint = PurpleDark)
                         }
                         IconButton(onClick = { ShizukuBridge.launchApp(pkg) }) {
-                            Icon(Icons.Default.Launch, null, tint = PurpleDark)
+                            Icon(Icons.Default.Launch, "Launch", tint = PurpleDark)
                         }
                     }
                 }
@@ -91,13 +110,15 @@ fun GameListScreen(onBack: () -> Unit) {
             title = { Text("Mode untuk $label", color = PurpleDark) },
             text = {
                 Column {
-                    Text("Default (global)", Modifier.padding(8.dp).clickable {
-                        Prefs.setGameMode(ctx, pkg, null); modeEdit = null
-                    })
+                    Text("Default (global)",
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            Prefs.setGameMode(ctx, pkg, null); modeEdit = null
+                        }.padding(12.dp), color = PurpleDark)
                     SensitivityMode.values().forEach { m ->
-                        Text(m.label, Modifier.padding(8.dp).clickable {
-                            Prefs.setGameMode(ctx, pkg, m); modeEdit = null
-                        })
+                        Text(m.label,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                Prefs.setGameMode(ctx, pkg, m); modeEdit = null
+                            }.padding(12.dp), color = PurpleDark)
                     }
                 }
             },
