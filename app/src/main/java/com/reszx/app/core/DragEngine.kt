@@ -1,32 +1,41 @@
 package com.reszx.app.core
 
-import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.view.MotionEvent
+import com.reszx.app.shizuku.ShizukuBridge
 import kotlin.math.hypot
 import kotlin.random.Random
 
+/**
+ * v2.2: SEMUA eksekusi drag lewat Shizuku `input swipe`.
+ * AccessibilityService cuma jadi jembatan dapet koordinat (onMotionEvent).
+ *
+ * Kelebihan: nggak kena rate-limit dispatchGesture, hasilnya PASTI kerasa.
+ * Kekurangan: butuh Shizuku aktif. Kalau Shizuku mati, enabled = false.
+ */
 object DragEngine {
+
     private val pointerX = mutableMapOf<Int, Float>()
     private val pointerY = mutableMapOf<Int, Float>()
-    private val dispatchX = mutableMapOf<Int, Float>()
-    private val dispatchY = mutableMapOf<Int, Float>()
     private val lastDispatchTime = mutableMapOf<Int, Long>()
 
-    var service: AccessibilityService? = null
     var mode: SensitivityMode = SensitivityMode.MEDIUM
     var enabled: Boolean = false
     var jitter: Boolean = true
     var screenHeight: Int = 1920
-    var shizukuFallback: ((Float, Float, Float, Float, Long) -> Unit)? = null
 
-    private const val MIN_DELTA = 6f
-    private const val STROKE_DUR = 14L
-    private const val MIN_DISPATCH_INTERVAL_MS = 40L
+    private const val MIN_DELTA = 4f
+    private const val MIN_DISPATCH_INTERVAL_MS = 20L
+
+    // statistik buat monitor
+    var swipesSent: Long = 0L
+        private set
+    var swipesFailed: Long = 0L
+        private set
 
     fun onTouchEvent(event: MotionEvent) {
         if (!enabled) return
+        if (!ShizukuBridge.hasPermission()) return
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val idx = event.actionIndex
@@ -34,7 +43,6 @@ object DragEngine {
                 val x = if (idx == 0) event.rawX else event.getX(idx) + (event.rawX - event.getX(0))
                 val y = if (idx == 0) event.rawY else event.getY(idx) + (event.rawY - event.getY(0))
                 pointerX[id] = x; pointerY[id] = y
-                dispatchX[id] = x; dispatchY[id] = y
                 lastDispatchTime[id] = 0L
             }
             MotionEvent.ACTION_MOVE -> {
@@ -52,7 +60,6 @@ object DragEngine {
                 val idx = event.actionIndex
                 val id = event.getPointerId(idx)
                 pointerX.remove(id); pointerY.remove(id)
-                dispatchX.remove(id); dispatchY.remove(id)
                 lastDispatchTime.remove(id)
             }
         }
@@ -60,18 +67,18 @@ object DragEngine {
 
     fun onTouchStart(x: Float, y: Float) {
         pointerX[0] = x; pointerY[0] = y
-        dispatchX[0] = x; dispatchY[0] = y
         lastDispatchTime[0] = 0L
     }
+
     fun onTouchMove(x: Float, y: Float) {
         val lastX = pointerX[0] ?: x
         val lastY = pointerY[0] ?: y
         handleMove(0, lastX, lastY, x, y)
         pointerX[0] = x; pointerY[0] = y
     }
+
     fun onTouchEnd() {
         pointerX.remove(0); pointerY.remove(0)
-        dispatchX.remove(0); dispatchY.remove(0)
         lastDispatchTime.remove(0)
     }
 
@@ -93,49 +100,42 @@ object DragEngine {
         val dx = rawDx * mult * (1f + bias)
         val dy = rawDy * mult * (1f + bias)
 
-        val jx = if (jitter) Random.nextFloat() * 6f - 3f else 0f
-        val jy = if (jitter) Random.nextFloat() * 6f - 3f else 0f
-        val dur = if (jitter) Random.nextLong(10L, 22L) else STROKE_DUR
+        val jx = if (jitter) Random.nextFloat() * 5f - 2.5f else 0f
+        val jy = if (jitter) Random.nextFloat() * 5f - 2.5f else 0f
 
-        val startX = dispatchX[id] ?: lastX
-        val startY = dispatchY[id] ?: lastY
-        val endX = x + dx + jx
-        val endY = y + dy + jy
+        val endX = (x + dx + jx).coerceAtLeast(0f)
+        val endY = (y + dy + jy).coerceAtLeast(0f)
 
-        val n = if (jitter) (mode.subStrokes + Random.nextInt(-1, 2)).coerceAtLeast(1)
-        else mode.subStrokes
+        // pecah jadi sub-stroke kalau mode minta
+        val n = mode.subStrokes.coerceAtLeast(1)
+        val segDur = if (jitter) {
+            (mode.swipeDurationMs + Random.nextInt(-4, 6)).coerceAtLeast(8).toLong()
+        } else mode.swipeDurationMs.toLong()
 
-        dispatchChained(startX, startY, endX, endY, n, mode.smooth)
-        dispatchX[id] = endX; dispatchY[id] = endY
-    }
-
-    private fun dispatchChained(x1: Float, y1: Float, x2: Float, y2: Float, strokes: Int, smooth: Float) {
-        val svc = service
-        if (svc == null) {
-            shizukuFallback?.invoke(x1, y1, x2, y2, STROKE_DUR * strokes)
-            return
-        }
-        val n = strokes.coerceIn(1, 8)
-        // A gesture cannot contain overlapping strokes for the same pointer.
-        // Use one continuous path instead of simultaneous independent strokes.
-        val path = Path().apply {
-            moveTo(x1.coerceAtLeast(0f), y1.coerceAtLeast(0f))
+        if (n == 1) {
+            // satu swipe langsung dari titik jari ke titik target
+            val ok = ShizukuBridge.inputSwipe(lastX, lastY, endX, endY, segDur)
+            if (ok) swipesSent++ else swipesFailed++
+        } else {
+            // multi-segmen: interpolasi dari lastX,lastY ke endX,endY
+            val segs = mutableListOf<Pair<Float, Float>>()
+            segs.add(lastX to lastY)
             for (i in 1..n) {
                 val t = i.toFloat() / n
-                val eased = if (smooth > 0.5f) 1f - (1f - t) * (1f - t) * (1f - t) else t
-                lineTo((x1 + (x2 - x1) * eased).coerceAtLeast(0f),
-                    (y1 + (y2 - y1) * eased).coerceAtLeast(0f))
+                val eased = if (mode.smooth > 0.5f) {
+                    1f - (1f - t) * (1f - t) * (1f - t)
+                } else t
+                val cx = lastX + (endX - lastX) * eased
+                val cy = lastY + (endY - lastY) * eased
+                segs.add(cx to cy)
             }
+            val ok = ShizukuBridge.inputSwipeMulti(segs, segDur)
+            if (ok) swipesSent++ else swipesFailed++
         }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, (STROKE_DUR * n).coerceAtLeast(1L)))
-            .build()
-        svc.dispatchGesture(gesture, null, null)
     }
 
     fun reset() {
         pointerX.clear(); pointerY.clear()
-        dispatchX.clear(); dispatchY.clear()
         lastDispatchTime.clear()
     }
 }
