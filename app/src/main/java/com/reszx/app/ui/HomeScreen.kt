@@ -2,6 +2,9 @@ package com.reszx.app.ui
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,15 +49,15 @@ fun HomeScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(BgDark).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF100E23), Color(0xFF241847)))).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // HEADER
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(44.dp).background(Purple, RoundedCornerShape(12.dp)),
+                Modifier.size(44.dp).background(Brush.verticalGradient(listOf(Color(0xFF534578), Color(0xFF292044))), RoundedCornerShape(12.dp)).border(1.dp, Color(0xFF7056A3), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
-            ) { Icon(Icons.Default.Star, null, tint = White) }
+            ) { Icon(Icons.Default.Star, null, tint = PurpleLight) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("RESZX TOOLS", fontWeight = FontWeight.Black, fontSize = 18.sp, color = White)
@@ -78,15 +81,15 @@ fun HomeScreen(
 
         // BANNER
         Card(
-            colors = CardDefaults.cardColors(containerColor = BgDark2),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF30264F)),
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF66518D), RoundedCornerShape(18.dp))
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Selamat Datang\ndi RESZX TOOLS!", fontWeight = FontWeight.Black, color = White, fontSize = 16.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text("Sensi FF 0, headshot tetap jalan.", fontSize = 11.sp, color = TextMuted)
+                    Text("Atur fitur dan sensitivitas Reszx.", fontSize = 11.sp, color = TextMuted)
                     Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = onOpenFreeFire,
@@ -94,7 +97,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("Mulai →", fontWeight = FontWeight.Bold) }
                 }
-                Icon(Icons.Default.Android, null, tint = PurpleLight, modifier = Modifier.size(64.dp))
+                Icon(Icons.Default.Android, null, tint = PurpleLight, modifier = Modifier.size(80.dp))
             }
         }
 
@@ -180,9 +183,9 @@ private fun MainTile(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = BgDark2),
         shape = RoundedCornerShape(14.dp),
-        modifier = modifier.height(64.dp)
+        modifier = modifier.height(64.dp).border(1.dp, Color(0xFF69529B), RoundedCornerShape(14.dp))
     ) {
-        Row(Modifier.fillMaxSize().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF493D69), Color(0xFF292044)))).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = PurpleLight, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(label, color = White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
