@@ -42,6 +42,7 @@ class MonitorService : Service() {
 
     private val tick = object : Runnable {
         override fun run() {
+            if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
             val battery = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
             val level = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
             val intent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -55,6 +56,7 @@ class MonitorService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!com.reszx.app.shizuku.ShizukuBridge.hasPermission()) { stopSelf(); return }
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         startForeground(3, buildNotif())
         attach()
