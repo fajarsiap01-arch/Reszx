@@ -1,23 +1,26 @@
 package com.reszx.app.service
 
 import android.accessibilityservice.AccessibilityService
-import android.os.Build
 import android.util.Log
-import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import com.reszx.app.core.DragEngine
 import com.reszx.app.core.Prefs
 
 /**
- * AccessibilityService v2.2 = cuma jembatan koordinat.
- * Semua eksekusi drag lewat Shizuku di DragEngine.
- * onMotionEvent() wajib dipanggil (API 34+).
+ * v2.2-fix: onMotionEvent() DIHAPUS.
+ * Alasan: (1) SDK 34 butuh setMotionEventSources() manual,
+ *         (2) FLAG_REQUEST_TOUCH_EXPLORATION_MODE blokir touchscreen event,
+ *         (3) signature override di Kotlin nggak valid tanpa itu.
+ *
+ * Touch sekarang ditangkep lewat BUBBLE OVERLAY (FloatingOverlayService),
+ * feed ke DragEngine.onTouchEvent(). Fullscreen mode dihapus —
+ * bubble = satu-satunya jalur input yang reliable.
  */
 class DragAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        Log.d("Reszx", "DragAccessibilityService connected, API=${Build.VERSION.SDK_INT}")
+        Log.d("Reszx", "DragAccessibilityService connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -25,14 +28,6 @@ class DragAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END) {
             DragEngine.onTouchEnd()
         }
-    }
-
-    override fun onMotionEvent(event: MotionEvent?) {
-        if (event == null) return
-        if (Build.VERSION.SDK_INT < 34) return
-        // v2.2: fullscreen selalu aktif selama enabled — nggak gantung Prefs.fullscreen
-        if (!Prefs.isEnabled(this)) return
-        DragEngine.onTouchEvent(event)
     }
 
     override fun onInterrupt() {
