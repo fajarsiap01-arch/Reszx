@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="reszx_purple">#7C3AED</color>
+    <color name="reszx_purple_dark">#5B21B6</color>
+    <color name="reszx_purple_light">#A78BFA</color>
+    <color name="reszx_white">#FFFFFF</color>
+    <color name="reszx_bg">#FAF7FF</color>
+</resources>
