@@ -151,4 +151,136 @@ fun HomeScreen(onOpenGames: () -> Unit) {
             colors = CardDefaults.cardColors(containerColor = White),
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth()
-        )
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Bubble", fontWeight = FontWeight.Bold, color = PurpleDark)
+                Spacer(Modifier.height(8.dp))
+
+                // Size
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ukuran ${bubbleSize}dp", modifier = Modifier.weight(1f), fontSize = 12.sp, color = PurpleDark)
+                    Slider(
+                        value = bubbleSize.toFloat(),
+                        onValueChange = {
+                            bubbleSize = it.toInt()
+                            Prefs.setBubbleSize(ctx, bubbleSize)
+                        },
+                        valueRange = 48f..120f,
+                        steps = 7,
+                        modifier = Modifier.width(160.dp),
+                        colors = SliderDefaults.colors(thumbColor = Purple, activeTrackColor = Purple)
+                    )
+                }
+
+                // Color picker
+                Text("Warna", fontSize = 12.sp, color = PurpleDark)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        0xFF7C3AED.toInt(), // purple
+                        0xFFEC4899.toInt(), // pink
+                        0xFF3B82F6.toInt(), // blue
+                        0xFF10B981.toInt(), // green
+                        0xFFF59E0B.toInt(), // amber
+                        0xFFEF4444.toInt(), // red
+                    ).forEach { c ->
+                        val selected = bubbleColor == c
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(Color(c), RoundedCornerShape(18.dp))
+                                .clickable {
+                                    bubbleColor = c
+                                    Prefs.setBubbleColor(ctx, c)
+                                }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Toggles
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Jitter gesture", Modifier.weight(1f), color = PurpleDark)
+            Switch(checked = jitter, onCheckedChange = {
+                jitter = it; Prefs.setJitter(ctx, it); DragEngine.jitter = it
+            })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Bubble overlay", Modifier.weight(1f), color = PurpleDark)
+            Switch(checked = bubble, onCheckedChange = {
+                bubble = it; Prefs.setBubbleVisible(ctx, it)
+            })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Auto-enable saat game", Modifier.weight(1f), color = PurpleDark)
+            Switch(checked = autoEnable, onCheckedChange = {
+                autoEnable = it; Prefs.setAutoEnable(ctx, it)
+            })
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Shizuku fallback", Modifier.weight(1f), color = PurpleDark)
+            Switch(checked = shizukuFallback, onCheckedChange = {
+                shizukuFallback = it; Prefs.setShizukuFallback(ctx, it)
+            })
+        }
+
+        // Main toggle
+        Button(
+            onClick = {
+                enabled = !enabled
+                Prefs.setEnabled(ctx, enabled)
+                DragEngine.enabled = enabled
+                if (enabled) ctx.startForegroundService(Intent(ctx, FloatingOverlayService::class.java))
+                else ctx.stopService(Intent(ctx, FloatingOverlayService::class.java))
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (enabled) PurpleDark else Purple,
+                contentColor = White
+            ),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp)
+        ) {
+            Icon(if (enabled) Icons.Default.Stop else Icons.Default.PlayArrow, null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (enabled) "Matikan Drag Assist" else "Aktifkan Drag Assist",
+                fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+
+        OutlinedButton(
+            onClick = onOpenGames,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) {
+            Icon(Icons.Default.Gamepad, null, tint = Purple)
+            Spacer(Modifier.width(8.dp))
+            Text("Kelola Game", fontWeight = FontWeight.Bold, color = PurpleDark)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Reszx v1.3 — 10 fitur baru jalan.", fontSize = 11.sp, color = Color.Gray)
+    }
+}
+
+@Composable
+fun StatusCard(title: String, ok: Boolean, labels: Pair<String, String>, onFix: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = White),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (ok) Icons.Default.CheckCircle else Icons.Default.Warning,
+                null,
+                tint = if (ok) Color(0xFF10B981) else Color(0xFFEF4444)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold, color = PurpleDark)
+                Text(if (ok) labels.first else labels.second, fontSize = 12.sp, color = Color.Gray)
+            }
+            if (!ok) TextButton(onClick = onFix) { Text("Aktifkan", color = Purple) }
+        }
+    }
+}
