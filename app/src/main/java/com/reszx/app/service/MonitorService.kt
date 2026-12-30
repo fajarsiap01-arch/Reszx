@@ -77,8 +77,13 @@ class MonitorService : Service() {
         val v = TextView(this).apply {
             setTextColor(0xFFF1EAFE.toInt())
             textSize = 11f
-            setBackgroundColor(0xDD171323.toInt())
-            setPadding(12, 8, 12, 8)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xED171323.toInt())
+                cornerRadius = 12f * resources.displayMetrics.density
+                setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), 0xFF7056A3.toInt())
+            }
+            val d = resources.displayMetrics.density
+            setPadding((10*d).toInt(), (5*d).toInt(), (10*d).toInt(), (5*d).toInt())
             text = "CPU —  ·  GPU —  ·  BAT —  ·  FPS —"
         }
         val params = WindowManager.LayoutParams(
