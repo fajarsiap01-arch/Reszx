@@ -33,7 +33,12 @@ class MonitorService : Service() {
             val pkg = Foreground.currentPackage(this@MonitorService) ?: "?"
             val m = DragEngine.mode.label
             val shiz = if (ShizukuBridge.hasPermission()) "ON" else "OFF"
-            tv?.text = "FPS: N/A  ·  Mode:$m\nShizuku:$shiz\n$pkg"
+            val battery = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+            val level = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val batteryIntent = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val temp = batteryIntent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            val tempText = if (temp >= 0) "${temp / 10}°C" else "N/A"
+            tv?.text = "CPU —  ·  GPU —  ·  BAT $level%  ·  $tempText  ·  FPS —"
             handler.postDelayed(this, 250)
         }
     }
@@ -60,11 +65,11 @@ class MonitorService : Service() {
     private fun attach() {
         if (tv != null) return
         val v = TextView(this).apply {
-            setTextColor(0xFFA78BFA.toInt())
+            setTextColor(0xFFF1EAFE.toInt())
             textSize = 11f
-            setBackgroundColor(0x88000000.toInt())
+            setBackgroundColor(0xDD171323.toInt())
             setPadding(12, 8, 12, 8)
-            text = "FPS:0"
+            text = "CPU —  ·  GPU —  ·  BAT —  ·  FPS —"
         }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
