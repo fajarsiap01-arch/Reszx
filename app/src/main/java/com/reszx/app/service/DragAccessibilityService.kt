@@ -15,6 +15,11 @@ class DragAccessibilityService : AccessibilityService() {
             info.setMotionEventSources(android.view.InputDevice.SOURCE_TOUCHSCREEN)
             serviceInfo = info
         }
+        DragEngine.mode = Prefs.getMode(this)
+        DragEngine.enabled = Prefs.isEnabled(this)
+        DragEngine.jitter = Prefs.isJitter(this)
+        DragEngine.screenHeight = resources.displayMetrics.heightPixels
+        com.reszx.app.core.MultiplierOverride.value = Prefs.getMultOverride(this)
         DragEngine.service = this
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
